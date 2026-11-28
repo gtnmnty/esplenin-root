@@ -43,6 +43,23 @@ Backend, one package per feature area (controller → service → repository):
 - `audit` — append-only audit log
 - `admin` — global settings, master lists, legal versions, data requests
 
+Table owners (decided 2026-11-28). Each package keeps its entities in `models/entity/` and its enums in `models/enums/`; base classes and enums used by several features live in `common/models/`. Other packages reach these tables only through the owner's service.
+
+| Package | Tables |
+| --- | --- |
+| `auth` | employees, verification_tokens, refresh_tokens, guest_tokens |
+| `branches` | branches, buildings, tax_rules, system_settings |
+| `rooms` | themes, room_types, rooms, room_blocks, amenities, room_type_amenities, room_images, room_type_translations, theme_translations, amenity_translations |
+| `availability` | room_type_inventory |
+| `reservations` | reservations, reservation_nights, reservation_tax_lines, checkout_intents, approval_requests, reviews |
+| `payments` | payments, payment_disputes, processed_webhook_events |
+| `billing` | folio_charges, invoices, invoice_counters, outstanding_balances |
+| `notifications` | notifications, email_outbox |
+| `audit` | audit_logs |
+| `admin` | legal_document_versions, marketing_consents, data_requests |
+
+`shedlock` has no entity (ShedLock manages it). Entities reference other rows by plain `UUID` fields only, with no JPA associations or cascades.
+
 Frontend (Next.js App Router) route groups: public guest pages, `/staff/*`, `/admin`.
 
 ## Storage Model

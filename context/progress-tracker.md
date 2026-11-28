@@ -35,6 +35,8 @@ Update this file after every meaningful implementation change.
 
 - Phase 0: `V1__init.sql` written from schema v4.1 and applied cleanly to a throwaway Postgres 18 by `./mvnw clean verify` (2026-11-25). Spring Boot Admin removed from `pom.xml` (it broke context startup). Backend layout decided: package by feature. Backend `chore/dev-environment` (remove Spring Boot Admin, pin Mailpit, pin Postgres 18 and Redis 8.2 test containers) was merged as PR #2. Root repo now has a GitHub remote. Env files in both repos have the shared values inlined (the `.env.common` files can be deleted)
 
+- Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). PR #12 (base classes; auth, branches, admin, audit, notifications) is merged. Still to merge, in this order: `feature/domain-model-core` (move to `models/entity` and `models/enums`), `feature/domain-model-property` (rooms, availability, `AssignedIdEntity`), `feature/domain-model-booking` (reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
+
 ## Next Up
 
 - Phase 0 Part 2, backend base: shared code (error handler, request ID, injected `Clock`, base entities, typed settings), deny-by-default security with headers and CORS, and apply V1 to Neon

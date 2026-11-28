@@ -12,7 +12,7 @@ This folder holds one product in three parts. `hotel-reservation/` and `frontend
 - `refs/` — UI reference images (homepage, rooms, reservation summary, higher-role screens). Visual inspiration only; `context/ui-context.md` is the spec.
 - `.claude/skills/` — project-local skills, run as slash commands (`/architect`, `/kickoff`, and others).
 
-Current state: the backend is a bare Spring Boot skeleton. Java sources are only `HotelReservationApplication` plus empty `config/`, `controllers/`, `models/` and `service/` folders: no entities, enums, repositories, services, controllers, or security classes yet. `db/migration/V1__init.sql` is filled in (39 tables, matching schema v4.1). The frontend is still the default `create-next-app` page. Do not assume features exist because the docs describe them.
+Current state: the backend has the domain model and nothing above it. `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums (merged: PR #12; the `models/` layout, rooms/availability and reservations/payments/billing are on stacked branches `feature/domain-model-core`, `feature/domain-model-property` and `feature/domain-model-booking`). There are no repositories, services, controllers, DTOs or security classes yet. The frontend is still the default `create-next-app` page. Do not assume features exist because the docs describe them.
 
 ## Commands
 
@@ -26,7 +26,7 @@ On Windows use `mvnw.cmd` in place of `./mvnw`.
 - Run one test method: `./mvnw test -Dtest=HotelReservationApplicationTests#methodName`
 - Run the app with Testcontainers-backed services: `TestHotelReservationApplication` (main method in `src/test`)
 
-Tests use Testcontainers, so Docker must be running. `TestcontainersConfiguration` starts `postgres:latest` and `redis:latest`.
+Tests use Testcontainers, so Docker must be running. `TestcontainersConfiguration` starts `postgres:18` and `redis:8.2`.
 
 Local services: `docker compose up -d` in `hotel-reservation/` starts Postgres 18, Redis 8.2, and Mailpit (SMTP on 1025, web UI on 8025). Spring Boot's Docker Compose support also starts these automatically in dev.
 
@@ -57,18 +57,25 @@ Base package `com.esplenin.hotel_reservation`, organized **by feature** (decided
 auth/ branches/ rooms/ availability/ reservations/ payments/ billing/
 notifications/ reports/ audit/ admin/        <- one package per feature, each containing:
     <Feature>Controller, <Feature>Service, <Feature>Repository,
-    dto/ (request/response records), mapper/ (MapStruct), entity/ (JPA entities)
+    dto/ (request/response records), mapper/ (MapStruct),
+    models/entity/ (JPA entities, composite-key records), models/enums/ (stored enums)
+common/models/entity/ common/models/enums/   <- base entity classes, enums used by several features
 config/ security/ exceptions/ response/ validation/ utils/   <- shared, no business rules
 ```
 
-The empty `controllers/`, `service/` and `models/` folders are a leftover by-layer scaffold; replace them with the feature packages rather than adding code there. Features depend on each other only through the other feature's service (never its repository or entity), and keep helpers package-private where possible. The base entity classes (`BaseEntity`, `TimestampedEntity`, `CreatedEntity`, `VersionedEntity`) are shared and live in a common package.
+Which package owns which table is listed in `context/architecture.md`. Features depend on each other only through the other feature's service (never its repository or entity), and keep helpers package-private where possible.
+
+- Entity base classes in `common/models/entity/`: `BaseEntity` (UUIDv7 id) → `CreatedEntity` → `TimestampedEntity` → `VersionedEntity`; pick by the columns the table has. `AssignedIdEntity` is for keys the app sets (composite keys, provider event ids) and implements `Persistable`. `CheckoutIntent` declares its own random UUID.
+- Every foreign key is a plain `UUID` field. No `@ManyToOne`/`@OneToMany`, no cascades. Load related rows through the owning feature's service or a query.
+- Timestamps come from JPA auditing, which reads the injected `Clock` (`config/TimeConfig`). Tests swap it for `MutableClock`.
+- Hibernate runs with `ddl-auto: validate`; an entity that does not match V1 stops startup. `EnumCheckConstraintTests` checks every enum against its CHECK constraint.
 
 - Layering: controller → service → repository. Controllers hold HTTP concerns only, services hold business rules and transactions, repositories hold queries. Authorization (method security plus branch/ownership checks) happens in the service layer, not only the controller.
 - Entities map to the Flyway schema; they must not be returned from an API. Use separate request/response DTOs. Map between them with MapStruct.
 - Statuses and types are stored as text with CHECK constraints, so map Java enums with `@Enumerated(EnumType.STRING)`, never ordinal or database enums.
 - Concurrency-sensitive state (inventory per night, reservation overlap) is guarded in SQL (guarded update, exclusion constraint). Do not replace those with application-level checks.
 - Cross-cutting pieces to create under `config/` or a shared package: one RFC 7807 exception handler with stable error codes, a request-ID filter feeding the logs, an injected `Clock`, and the security filter chain with cookie JWT auth and CSRF.
-- Dependencies present: JPA, Flyway (Postgres), Redis, Mail, Security, Thymeleaf (email templates), Validation, Web MVC, Lombok. Also in `pom.xml` (on branch `chore/add-dependencies` until merged), not used by code yet: jjwt, MapStruct, springdoc, Stripe, Cloudinary, Bucket4j, Resilience4j, Caffeine, ShedLock, Sentry, AspectJ starter.
+- Dependencies present: JPA, Flyway (Postgres), Redis, Mail, Security, Thymeleaf (email templates), Validation, Web MVC, Lombok. Also in `pom.xml`, not used by code yet: jjwt, MapStruct, springdoc, Stripe, Cloudinary, Bucket4j, Resilience4j, Caffeine, ShedLock, Sentry, AspectJ starter.
 - Config properties live under `app.*` in `application.yaml` (`app.jwt`, `app.cookie`, `app.client-ip`, `app.stripe`, `app.cloudinary`, `app.mail`); bind them with `@ConfigurationProperties` rather than scattered `@Value`.
 - Tests: `TestcontainersConfiguration` provides Postgres and Redis containers; reuse it for integration tests instead of an in-memory database.
 
