@@ -25,7 +25,7 @@ Example: `/architect 14, 15 password reset`. If the feature is missing, ask once
 
 Read, in this order:
 
-- The scope items for this feature in the project documentation (`Esplenin_Hotel_Project_Docs_v0.3.pdf` at the project root holds the full document)
+- The scope items for this feature in the project documentation (`Esplenin_Hotel_Project_Docs_v0.4.docx` at the project root holds the full document)
 - `project-overview.md` for what is in and out of scope
 - `architecture.md` for the stack, module boundaries, storage model, and invariants
 - `code-standards.md` for layering, API, and security rules
