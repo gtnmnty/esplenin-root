@@ -12,7 +12,7 @@ This folder holds one product in three parts. `hotel-reservation/` and `frontend
 - `refs/` — UI reference images (homepage, rooms, reservation summary, higher-role screens). Visual inspiration only; `context/ui-context.md` is the spec.
 - `.claude/skills/` — project-local skills, run as slash commands (`/architect`, `/kickoff`, and others).
 
-Current state: the backend has the domain model and nothing above it. `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums (merged: PR #12; the `models/` layout, rooms/availability and reservations/payments/billing are on `feature/domain-model-entities`, not merged yet). There are no repositories, services, controllers, DTOs or security classes yet. The frontend is still the default `create-next-app` page. Do not assume features exist because the docs describe them.
+Current state: the backend has the domain model and nothing above it. `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums (merged: PRs #12 and #15). There are no repositories, services, controllers, DTOs or security classes yet. The frontend is still the default `create-next-app` page. Do not assume features exist because the docs describe them.
 
 ## Commands
 
