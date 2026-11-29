@@ -44,9 +44,9 @@ Update this file after every meaningful implementation change.
 
 ## Open Questions
 
-- Oracle: the owner does not have an Oracle account yet. It is needed before staging (Part 5)
+- Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
 - API docs: only the owner (Monty) may access them. How to enforce this is still to be designed in Part 2; nothing enforces it yet beyond the default Spring Security sign-in
-- API docs: decide whether to turn them off in staging and production
+- API docs: decided 2026-11-29, turned off in staging and production (backend branch `chore/disable-api-docs`, not merged yet). The owner-only rule above now matters only if they are enabled on a deployed server
 - Oracle Always Free may reclaim an idle server. Check CPU, network and memory after one week
 
 ## Architecture Decisions
