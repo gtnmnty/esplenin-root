@@ -298,15 +298,16 @@ Scope items: 21, 12, 62
 | TC-021-11 | 21 | A staff member can never read or change another branch's data, including by guessing ids | Integration | Must | NOT WRITTEN |  |
 | TC-012-05 | 12 | No endpoint exposes another guest's booking by reservation number or id | Integration | Must | NOT WRITTEN |  |
 | TC-021-12 | 21 | API responses use DTOs; no password hashes, token hashes or internal fields appear | Integration | Must | NOT WRITTEN |  |
-| TC-021-13 | 21 | Errors use the RFC 7807 shape with a code and request id; no stack traces | Integration | Must | NOT WRITTEN |  |
-| TC-021-14 | 21 | Security headers are present: CSP, HSTS, no sniffing, Referrer-Policy no-referrer | Integration | Must | NOT WRITTEN |  |
-| TC-021-15 | 21 | CORS allows known origins only | Integration | Must | NOT WRITTEN |  |
+| TC-021-13 | 21 | Errors use the RFC 7807 shape with a code and request id; no stack traces | Integration | Must | PASSING | `BackendBaseTests`, `ErrorDispatchTests`, `StructuredLoggingTests` |
+| TC-021-14 | 21 | Security headers are present: CSP, HSTS, no sniffing, Referrer-Policy no-referrer | Integration | Must | PASSING | `BackendBaseTests` |
+| TC-021-15 | 21 | CORS allows known origins only | Integration | Must | PASSING | `BackendBaseTests` |
 | TC-062-02 | 62 | Audit log rows cannot be updated or deleted, even directly in the database | Integration | Must | NOT WRITTEN |  |
 | TC-062-03 | 62 | Reservations and payments cannot be deleted at the database level | Integration | Must | NOT WRITTEN |  |
 | TC-021-16 | 21 | Logs contain no password, token or full card data; emails are masked where possible | Integration | Must | NOT WRITTEN |  |
 | TC-021-17 | 21 | PostHog does not load until consent and never loads on /manage or /history | E2E | Should | NOT WRITTEN |  |
 | TC-021-18 | 21 | Guest pages pass accessibility checks (WCAG 2.1 AA) | E2E | Should | NOT WRITTEN |  |
 | TC-021-19 | 21 | Dependency scan passes in CI (Dependabot, npm audit, OWASP Dependency-Check) | Manual | Should | MANUAL-PENDING | CI job |
+| TC-021-20 | 21 | API docs open without sign-in only where springdoc is enabled (dev); otherwise they need sign-in | Integration | Should | PASSING | `BackendBaseTests`, `ApiDocsDisabledTests` |
 
 ## Not Allowed (S02 cannot list)
 
@@ -353,8 +354,8 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Branch Manager | 15 | 14 | 1 | 0 | 0 |
 | Super Admin | 10 | 10 | 0 | 0 | 0 |
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
-| Access and Security | 13 | 12 | 1 | 0 | 0 |
+| Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 23 | 0 | 0 | 0 |
-| **All** | **208** | **205** | **3** | **0** | **0** |
+| **All** | **209** | **202** | **3** | **4** | **0** |
 
-Last updated: 2026-11-25 (summary recounted; no tests written yet beyond the context-load smoke test)
+Last updated: 2026-11-30 (Phase 0 Part 2: TC-021-13, 14, 15 and 20 passing)

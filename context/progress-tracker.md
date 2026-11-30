@@ -35,18 +35,24 @@ Update this file after every meaningful implementation change.
 
 - Phase 0: `V1__init.sql` written from schema v4.1 and applied cleanly to a throwaway Postgres 18 by `./mvnw clean verify` (2026-11-25). Spring Boot Admin removed from `pom.xml` (it broke context startup). Backend layout decided: package by feature. Backend `chore/dev-environment` (remove Spring Boot Admin, pin Mailpit, pin Postgres 18 and Redis 8.2 test containers) was merged as PR #2. Root repo now has a GitHub remote. Env files in both repos have the shared values inlined (the `.env.common` files can be deleted)
 
+- Phase 0 Part 2, backend base (2026-11-30), backend branch `feature/backend-base`, pushed, not merged yet. `./mvnw verify` passed (88 tests) after the `/review` fixes:
+  - `AppProperties` binds `app.cors-allowed-origins` and `app.client-ip`; other `app.*` keys are bound when their feature lands
+  - `RequestIdFilter` runs before Spring Security. It keeps an incoming `X-Request-Id` that matches `[A-Za-z0-9-]{1,64}`, otherwise makes a UUID, echoes it and puts it in the log MDC. Dev logs show it in the level pattern; staging and prod log ECS JSON
+  - `GlobalExceptionHandler`: every error is RFC 7807 with a stable `code` (`ErrorCode`) and `requestId`. 401 and 403 from Spring Security are routed to it; a signed-out caller denied by method security gets 401, a bad CSRF token gets `CSRF_INVALID`. Validation errors list `fieldErrors` with `field`, `code` (constraint name, for translation) and `message`, for request bodies and for parameters. 500 bodies carry no detail. `ProblemErrorController` replaces Boot's `/error` body, so container-level errors (firewall, `sendError`) use the same shape
+  - `SecurityConfig`: deny by default, stateless, no form or basic login, generated password removed. Headers CSP, HSTS, nosniff, `Referrer-Policy: no-referrer`, frame deny. CORS on `/api/**` from `APP_CORS_ALLOWED_ORIGINS` with credentials, exposing `X-Request-Id`. CSRF stays at the Spring default until Part 3. `server.forward-headers-strategy: native`, trusting loopback only; set `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` to the NGINX address in Part 5
+  - API docs are open without sign-in only where springdoc is enabled (dev), with a looser CSP on the docs paths. They list only `/api/v1/**` (`springdoc.paths-to-match`), so map every endpoint, including the Stripe webhook, under that path. Swagger UI checked by hand in dev: no CSP errors
+  - TC-021-13, 14, 15 and 20 passing (`BackendBaseTests`, `ErrorDispatchTests`, `StructuredLoggingTests`, `ApiDocsDisabledTests`)
+
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
 
-- Phase 0 Part 2, backend base: shared code (error handler, request ID, injected `Clock`, base entities, typed settings), deny-by-default security with headers and CORS, and apply V1 to Neon
+- Phase 0 Part 2, apply V1 to Neon after the backend PR merges: staging branch first, then production. Start the app once per branch with `SPRING_FLYWAY_URL` set to the direct connection and the Neon owner role (V1 creates the `retention_job` role and `btree_gist`). Check 39 tables plus `flyway_schema_history`
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access, Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
-- API docs: only the owner (Monty) may access them. How to enforce this is still to be designed in Part 2; nothing enforces it yet beyond the default Spring Security sign-in
-- API docs: decided 2026-11-29, turned off in staging and production (backend PR #17, merged). The owner-only rule above now matters only if they are enabled on a deployed server
 - Oracle Always Free may reclaim an idle server. Check CPU, network and memory after one week
 
 ## Architecture Decisions
@@ -72,7 +78,9 @@ Update this file after every meaningful implementation change.
   - Staging is set up in Phase 0 after Parts 1 to 4, with NGINX limited to TLS, routing and trusted client IP
   - Sign-in rate-limit counts use Bucket4j in memory behind an interface, moving to Redis later
   - Forgot password: 3 requests per 15 minutes per email, and 5 per 15 minutes per IP. Known and unknown emails get the same response. Added to S08 on 2026-11-27
-  - API docs (springdoc) are for the owner only (2026-11-27)
+  - API docs (springdoc) are for the owner only (2026-11-27). Enforced by turning them off in staging and production (PR #17); in dev they are open without sign-in on the owner's machine (decided 2026-11-29)
+  - Request ID: keep an incoming `X-Request-Id` only if it matches `[A-Za-z0-9-]{1,64}`, otherwise generate a UUID (2026-11-29)
+  - Neon: apply V1 to both branches, staging first (2026-11-29)
   - Sign-in shows Pending or suspended status only after a correct password. A Pending account has no password, so it gets the generic error
   - Frontend layout: routes in `app/`, feature code in `features/<name>/`
   - CI uses GitHub-hosted runners until the Oracle self-hosted runner exists (temporary departure from S12)
