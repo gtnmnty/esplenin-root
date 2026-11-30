@@ -8,12 +8,12 @@ Update this file after every meaningful implementation change.
 
 ## Current Goal
 
-- Finish Phase 0 (Foundation): staging, apply V1 to Neon, then sign-in, roles and branch rules. Done so far: repositories, Docker Compose, V1 migration, CI and baseline (Part 1)
+- Finish Phase 0 (Foundation): sign-in, roles and branch rules (Part 3), first Super Admin and passwords (Part 4), staging (Part 5). Done so far: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
 - Project Documentation v0.4 (2026-11-24): brought in line with schema v4.1. v0.3 (2026-11-15) closed all open items
-- Database schema v4.1 (39 tables) written as `hotel_schema_v4.1.md` (2026-11-24). `V1__init.sql` now holds the whole schema and was applied cleanly to a throwaway Postgres 18 (2026-11-25). The Neon `public` schema was reset on both branches; the new V1 is not applied to Neon yet
+- Database schema v4.1 (39 tables) written as `hotel_schema_v4.1.md` (2026-11-24). `V1__init.sql` now holds the whole schema and was applied cleanly to a throwaway Postgres 18 (2026-11-25). The Neon `public` schema was reset on both branches before the new V1 was applied (Part 2)
 - Context files drafted from v0.3: project-overview, architecture, code-standards, ui-context, ai-workflow-rules
 - Phase 0 Part 1, CI and baseline (2026-11-26), complete except branch protection (see below):
   - Merged: backend and frontend CI, Dependabot and `.env.example`; Postgres 18 volume fix; local Postgres on host port 5433
@@ -35,19 +35,22 @@ Update this file after every meaningful implementation change.
 
 - Phase 0: `V1__init.sql` written from schema v4.1 and applied cleanly to a throwaway Postgres 18 by `./mvnw clean verify` (2026-11-25). Spring Boot Admin removed from `pom.xml` (it broke context startup). Backend layout decided: package by feature. Backend `chore/dev-environment` (remove Spring Boot Admin, pin Mailpit, pin Postgres 18 and Redis 8.2 test containers) was merged as PR #2. Root repo now has a GitHub remote. Env files in both repos have the shared values inlined (the `.env.common` files can be deleted)
 
-- Phase 0 Part 2, backend base (2026-11-30), backend branch `feature/backend-base`, pushed, not merged yet. `./mvnw verify` passed (88 tests) after the `/review` fixes:
+- Phase 0 Part 2, backend base (2026-11-30), complete. Backend merged in PR #18 and the follow-up review fixes in PR #19. `./mvnw verify` passed (93 tests) on the review-fix changes:
   - `AppProperties` binds `app.cors-allowed-origins` and `app.client-ip`; other `app.*` keys are bound when their feature lands
   - `RequestIdFilter` runs before Spring Security. It keeps an incoming `X-Request-Id` that matches `[A-Za-z0-9-]{1,64}`, otherwise makes a UUID, echoes it and puts it in the log MDC. Dev logs show it in the level pattern; staging and prod log ECS JSON
   - `GlobalExceptionHandler`: every error is RFC 7807 with a stable `code` (`ErrorCode`) and `requestId`. 401 and 403 from Spring Security are routed to it; a signed-out caller denied by method security gets 401, a bad CSRF token gets `CSRF_INVALID`. Validation errors list `fieldErrors` with `field`, `code` (constraint name, for translation) and `message`, for request bodies and for parameters. 500 bodies carry no detail. `ProblemErrorController` replaces Boot's `/error` body, so container-level errors (firewall, `sendError`) use the same shape
   - `SecurityConfig`: deny by default, stateless, no form or basic login, generated password removed. Headers CSP, HSTS, nosniff, `Referrer-Policy: no-referrer`, frame deny. CORS on `/api/**` from `APP_CORS_ALLOWED_ORIGINS` with credentials, exposing `X-Request-Id`. CSRF stays at the Spring default until Part 3. `server.forward-headers-strategy: native`, trusting loopback only; set `SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES` to the NGINX address in Part 5
   - API docs are open without sign-in only where springdoc is enabled (dev), with a looser CSP on the docs paths. They list only `/api/v1/**` (`springdoc.paths-to-match`), so map every endpoint, including the Stripe webhook, under that path. Swagger UI checked by hand in dev: no CSP errors
   - TC-021-13, 14, 15 and 20 passing (`BackendBaseTests`, `ErrorDispatchTests`, `StructuredLoggingTests`, `ApiDocsDisabledTests`)
+  - Review fixes (PR #19): startup refuses a CORS origin or client-IP secret that is still an unresolved `${...}`; a late firewall rejection returns 400; every 5xx handled by Spring MVC is logged; an invalid controller return value is `INTERNAL_ERROR`, not a client validation error
+  - V1 applied to Neon, staging then production (owner, 2026-11-30): on both, 40 base tables (39 plus `flyway_schema_history`) and Flyway version 1. On production, `success` is true, the app started and no advisory lock remained
+  - On the production run, Flyway used the pooled connection by mistake. The migration completed. The production deployment must set `SPRING_FLYWAY_URL` to the direct host (no `-pooler`)
+  - To run the app locally against Neon, set `SPRING_DOCKER_COMPOSE_ENABLED=false`
 
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
 
-- Phase 0 Part 2, apply V1 to Neon after the backend PR merges: staging branch first, then production. Start the app once per branch with `SPRING_FLYWAY_URL` set to the direct connection and the Neon owner role (V1 creates the `retention_job` role and `btree_gist`). Check 39 tables plus `flyway_schema_history`
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access, Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
