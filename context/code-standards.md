@@ -18,6 +18,7 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05 to S13). Where this file 
 - Database access only through JPA with parameters. No string-built SQL
 - All errors go through one exception handler and use RFC 7807 problem details with a stable error code
 - Enforce role and branch with method-level security on every endpoint. Check ownership before any mutation
+- Branch checks in services use `CurrentStaff.requireBranch` (another branch's record returns 404) and `CurrentStaff.branchScope` (query filter; empty for a Super Admin)
 - Use optimistic locking (`version`) on records people edit at the same time
 - Use a controllable clock (injected `Clock`) for time logic so tests can move time
 - Use Lombok sparingly (boilerplate only)
@@ -28,6 +29,7 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05 to S13). Where this file 
 - Validate forms with React Hook Form + Zod. Validate unknown external data before trusting it
 - Server components by default. Add `"use client"` only when browser interactivity needs it
 - Data fetching with TanStack Query. All backend calls go through `/api/*` (forwarded by Next.js)
+- Every state-changing call sends the `__Host-XSRF-TOKEN` cookie value as the `X-XSRF-TOKEN` header (call `GET /api/v1/auth/csrf` first if the cookie is missing). Send only one session refresh at a time
 - Route guards live in `proxy.ts` (not `middleware.ts`). They are a convenience; the API enforces access
 - Translate every user-facing string with next-intl. Currency comes from the branch, language from the visitor
 - Do not load PostHog on `/manage` or `/history`, and only after consent
@@ -48,7 +50,7 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05 to S13). Where this file 
 - Lists use `page` and `size` with a maximum size and a stable sort
 - Payment and booking creation accept an idempotency key
 - Every response carries a request ID that also appears in the logs
-- Apply rate limits per endpoint group; stricter on sign-in, booking, email-code and email-link requests
+- Apply rate limits per endpoint group; stricter on sign-in, booking, email-code and email-link requests. Over the limit: 429 `TOO_MANY_REQUESTS` with `Retry-After` in seconds
 
 ## Data and Storage
 

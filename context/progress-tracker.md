@@ -48,22 +48,26 @@ Update this file after every meaningful implementation change.
   - To run the app locally against Neon, set `SPRING_DOCKER_COMPOSE_ENABLED=false`
 
 - Phase 0 Part 3 split into 3a backend sign-in (built), 3b frontend base with a temporary landing page, 3c frontend sign-in (same branch name `feature/auth-sign-in`, merge the backend first)
-- Phase 0 Part 3a, backend sign-in (2026-12-01), on branch `feature/auth-sign-in` in the backend and root repos, not merged. `./mvnw verify` passed (136 tests):
+- Phase 0 Part 3a, backend sign-in (2026-12-01), on branch `feature/auth-sign-in` in the backend and root repos, not merged. `./mvnw verify` passed (138 tests, with the review and audit fixes):
   - `V2__employees_first_failed_login.sql` adds `employees.first_failed_login_at`; the schema file is updated
   - Endpoints under `/api/v1/auth`: `GET /csrf`, `POST /sign-in`, `POST /session/refresh`, `POST /session/sign-out`, `GET /me`
-  - Cookies: `__Host-access` (JWT, Path=/, 15 min) and `__Secure-refresh` (Path=/api/v1/auth/session, until the family ends); both httpOnly, always Secure, no Domain, SameSite from `COOKIE_SAMESITE` (default Strict). `XSRF-TOKEN` is readable by JavaScript and sent back as `X-XSRF-TOKEN`
+  - Cookies: `__Host-access` (JWT, Path=/, 15 min) and `__Secure-refresh` (Path=/api/v1/auth/session, until the family ends); both httpOnly, always Secure, no Domain, SameSite from `COOKIE_SAMESITE` (default Strict). `__Host-XSRF-TOKEN` (Path=/) is readable by JavaScript and sent back as `X-XSRF-TOKEN`
   - `app.cookie.secure` and `app.cookie.domain` were removed. The env files still set `COOKIE_SECURE` and `COOKIE_DOMAIN` (now ignored) and set `COOKIE_SAMESITE=Lax`; the owner changes it to `Strict` or deletes the line
   - Sign-in limits are in `app.auth.*` (S08 values). Rate limit: Bucket4j in memory per IP and email (Caffeine-bounded), behind `SignInRateLimiter`
   - Every request reloads the employee and checks that the session family is still active, so suspension, sign-out and refresh reuse end access at once
   - `CurrentStaff.requireBranch` and `branchScope` for service-layer branch rules; role hierarchy Super Admin > Manager > Supervisor > Receptionist
   - `AuditService.recordSystem` writes `ACCOUNT_LOCKED`. Login lines use logger `login`; refresh reuse logs `REFRESH_REUSE` on logger `security`
   - An unknown `Origin` is refused by the existing CORS check (403, plain body, not a problem detail)
+  - Error codes added: `INVALID_CREDENTIALS` (401: unknown email, wrong password, Pending, locked), `ACCOUNT_NOT_ACTIVE` (403: suspended or deactivated, after a correct password), `TOO_MANY_REQUESTS` (429 with `Retry-After`). No `ACCOUNT_LOCKED` code
+  - Review fixes (uncommitted in the backend working tree on 2026-12-01): a locked account always gets `INVALID_CREDENTIALS`; `ACCOUNT_LOCKED` error code removed; the session is created in the same transaction as the reset counters; Spring's `/logout` disabled; `GET /me` needs sign-in by method security; an access token without subject or session claim is refused
+  - Audit fixes (`reports/01-staff-sign-in-part-3a-audit.md`, 2026-12-01): CSRF cookie renamed `__Host-XSRF-TOKEN` (L-1); JWT checks allow 30 seconds of clock skew between instances (L-4); signing in ends the session the browser already had, so a shared front-desk PC never keeps the previous person's session (L-2). L-3 (set-password must refuse more than 72 bytes) goes to Part 4; L-5 left as is
+  - Docs sync (2026-12-01): project document v0.4 (S04 page 11 errors, S07, S08 lock and refresh defaults, endpoint groups), `architecture.md`, `code-standards.md` and `test-cases.md` updated to match. Backup of the document before the edit in the session scratchpad only
 
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access, Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a: commit the review and audit fixes, merge; then 3b and 3c), Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
@@ -94,19 +98,20 @@ Update this file after every meaningful implementation change.
   - Sign-in rate-limit counts use Bucket4j in memory behind an interface, moving to Redis later
   - Forgot password: 3 requests per 15 minutes per email, and 5 per 15 minutes per IP. Known and unknown emails get the same response. Added to S08 on 2026-11-27
   - API docs (springdoc) are for the owner only (2026-11-27). Enforced by turning them off in staging and production (PR #17); in dev they are open without sign-in on the owner's machine (decided 2026-11-29)
-  - Request ID: keep an incoming `X-Request-Id` only if it matches `[A-Za-z0-9-]{1,64}`, otherwise generate a UUID (2026-11-29)
+  - Request ID: keep an incoming `X-Request-Id` only if it matches `[A-Za-z0-9-]{1,64}`, otherwise generate a UUID (2026-11-29). Superseded 2026-11-30: always a new UUID, incoming value ignored
   - Neon: apply V1 to both branches, staging first (2026-11-29)
-  - Sign-in shows Pending or suspended status only after a correct password. A Pending account has no password, so it gets the generic error
+  - Sign-in shows suspended or deactivated status only after a correct password. A Pending account has no password, so it gets the generic error (narrowed by the Part 3 decisions below)
   - Frontend layout: routes in `app/`, feature code in `features/<name>/`
   - CI uses GitHub-hosted runners until the Oracle self-hosted runner exists (temporary departure from S12)
 - Phase 0 Part 3 decisions (owner, 2026-12-01):
-  - A locked account is reported only after a correct password. Wrong passwords during a lock get the generic error, are not counted and do not move the lock
+  - A locked account always gets the generic `INVALID_CREDENTIALS`, whether or not the password is right, so guesses during a lock learn nothing. Attempts during a lock are not counted and do not move the lock. The sign-in page's generic message mentions that the account may be locked after too many attempts (replaces "locked shown only after a correct password", changed after review on 2026-12-01)
   - Every request reloads the employee (status, role, branch); a 15-minute stale token is not accepted
   - A refresh-token family ends 7 days after sign-in; rotation never extends it
   - Another branch's record returns 404
   - Suspended and deactivated accounts get the same error (`ACCOUNT_NOT_ACTIVE`), only after a correct password
   - No grace window for refresh reuse; the frontend sends one refresh at a time (one shared promise per tab, `navigator.locks` across tabs)
   - Cookies: `__Host-` access cookie at Path=/, `__Secure-` refresh cookie at `/api/v1/auth/session`, SameSite Strict, always Secure, no Domain. New CSRF token after sign-in. JWT HS256 with issuer, audience, `exp` and `nbf` checked. BCrypt cost 12
+  - After the docs sync (owner, 2026-12-01): a Pending account always gets `INVALID_CREDENTIALS`, even with a password hash; a password over 64 characters at sign-in gets 400 `VALIDATION_FAILED` (it reveals nothing about the account); sign-out without cookies returns 204 (signing out is always safe to repeat); the 403 for an unknown `Origin` stays a plain CORS body, a documented exception to RFC 7807 (no browser page from another origin can read it)
   - Frontend is part of Part 3: a base with a temporary landing page, then the sign-in page. No locale prefix in URLs, English messages only for now, placeholder role pages after sign-in, forgot-password link hidden until Part 4
 
 ## Session Notes

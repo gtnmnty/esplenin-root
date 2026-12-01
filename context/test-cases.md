@@ -126,7 +126,7 @@ Scope items: 21, 46, 57
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-021-01 | 21 | Valid sign-in sets httpOnly Secure cookies; access token lasts 15 minutes, refresh token 7 days | Integration | Must | PASSING | `AuthFlowTests` |
-| TC-021-02 | 21 | 5 failed sign-ins in 15 minutes lock the account for 30 minutes | Integration | Must | PASSING | `AuthFlowTests`, `EmployeeSignInRulesTests`; controllable clock |
+| TC-021-02 | 21 | 5 failed sign-ins within 15 minutes of the first failure lock the account for 30 minutes; during the lock the right and wrong password get the same `INVALID_CREDENTIALS`, and those attempts do not count or move the lock | Integration | Must | PASSING | `AuthFlowTests`, `EmployeeSignInRulesTests`; controllable clock |
 | TC-021-03 | 21 | A password reset does not clear the lock | Integration | Must | NOT WRITTEN |  |
 | TC-021-04 | 21 | The 6th sign-in attempt in 15 minutes for the same IP and email returns 429 | Integration | Must | PASSING | `AuthFlowTests` |
 | TC-021-05 | 21 | Refresh token rotates; reusing an old refresh token ends the session family | Integration | Must | PASSING | `AuthFlowTests` |
@@ -138,7 +138,7 @@ Scope items: 21, 46, 57
 | TC-046-02 | 46 | Opening the invitation link does not use it up; submitting the password does | Integration | Must | NOT WRITTEN |  |
 | TC-046-03 | 46 | Expired (48 hours), used and cancelled invitation links are refused | Integration | Must | NOT WRITTEN |  |
 | TC-046-04 | 46 | Resending an invitation makes the old link stop working | Integration | Should | NOT WRITTEN |  |
-| TC-046-05 | 46 | Suspending or deactivating an account blocks sign-in and ends its sessions | Integration | Must | NOT WRITTEN |  |
+| TC-046-05 | 46 | Suspending or deactivating an account blocks sign-in and ends its sessions | Integration | Must | NOT WRITTEN | Sign-in side covered by `AuthFlowTests` (status set in the database); needs the suspend and deactivate endpoints |
 | TC-046-06 | 46 | Manager can invite only Receptionists and Supervisors of their own branch | Integration | Must | NOT WRITTEN |  |
 | TC-046-07 | 46 | Role changes by a Manager go up to Supervisor only | Integration | Must | NOT WRITTEN |  |
 | TC-057-01 | 57 | Super Admin manages employees of every branch, including Managers and Super Admins | Integration | Must | NOT WRITTEN |  |
@@ -297,7 +297,7 @@ Scope items: 21, 12, 62
 | TC-021-10 | 21 | Role matrix: every endpoint run as every role and branch matches the scope in S02 | Integration | Must | NOT WRITTEN | Generated test |
 | TC-021-11 | 21 | A staff member can never read or change another branch's data, including by guessing ids | Integration | Must | NOT WRITTEN | Helper `CurrentStaff` unit-tested (`CurrentStaffTests`, 404 for another branch); needs feature endpoints |
 | TC-012-05 | 12 | No endpoint exposes another guest's booking by reservation number or id | Integration | Must | NOT WRITTEN |  |
-| TC-021-12 | 21 | API responses use DTOs; no password hashes, token hashes or internal fields appear | Integration | Must | NOT WRITTEN |  |
+| TC-021-12 | 21 | API responses use DTOs; no password hashes, token hashes or internal fields appear | Integration | Must | NOT WRITTEN | Sign-in response checked in `AuthFlowTests`; needs the other endpoints |
 | TC-021-13 | 21 | Errors use the RFC 7807 shape with a code and request id; no stack traces | Integration | Must | PASSING | `BackendBaseTests`, `ErrorDispatchTests`, `StructuredLoggingTests` |
 | TC-021-14 | 21 | Security headers are present: CSP, HSTS, no sniffing, Referrer-Policy no-referrer | Integration | Must | PASSING | `BackendBaseTests` |
 | TC-021-15 | 21 | CORS allows known origins only | Integration | Must | PASSING | `BackendBaseTests` |
