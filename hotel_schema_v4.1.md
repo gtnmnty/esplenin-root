@@ -251,7 +251,8 @@ Every person who can sign in. Guests have no account. The `role` decides what an
 | `phone` | varchar(20) | No | E.164, for example `+639171234567`. |
 | `password_hash` | varchar(100) | No | BCrypt hash. Null until the invitation is accepted. Never log or return it. |
 | `status` | varchar(20) | Yes | `EmployeeStatus`. Only `ACTIVE` can sign in. |
-| `failed_login_count` | int | Yes | Wrong passwords in a row. Default 0, reset to 0 on a successful sign-in. Reaching the limit sets `locked_until`. |
+| `failed_login_count` | int | Yes | Wrong passwords in the current window (see `first_failed_login_at`). Default 0, reset to 0 on a successful sign-in. Reaching the limit sets `locked_until`. |
+| `first_failed_login_at` | timestamptz | No | Start of the current failed sign-in window: the time of its first wrong password. A failure after the window has passed starts a new one. Null = no failure being counted. Added by V2 (owner approved, 2026-11-26). |
 | `locked_until` | timestamptz | No | Sign-in is refused until this time, after too many wrong passwords. Null = not locked. The lock ends only when this time passes: nobody can unlock early, and a password reset does not clear it. |
 | `last_login_at` | timestamptz | No | Time of the most recent successful sign-in. Null = never signed in. Only the latest time is kept here; sign-in history is in the logging stack. |
 | `preferred_locale` | varchar(10) | Yes | Default `en`. Language of the staff interface and staff emails. |
@@ -1861,7 +1862,7 @@ WHERE housekeeping_status = 'CLEANING' AND cleaning_until <= now();
 3. Never log passwords or the email that was typed.
 4. The only Loki label is `category=login`. `employee_id` stays inside the JSON line, so labels stay few.
 5. Retention in Loki: 30 days for login and security logs, 7 days for ordinary application logs.
-6. The database keeps only the current state on `employees`: `last_login_at`, `failed_login_count` and `locked_until`. When an account becomes locked, write an `ACCOUNT_LOCKED` audit entry.
+6. The database keeps only the current state on `employees`: `last_login_at`, `failed_login_count`, `first_failed_login_at` and `locked_until`. When an account becomes locked, write an `ACCOUNT_LOCKED` audit entry.
 7. Logs are for review and alerts, not storage the application depends on. They are not a backup or a write-ahead log of the database.
 
 **Reviews**
