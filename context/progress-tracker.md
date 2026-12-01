@@ -47,6 +47,18 @@ Update this file after every meaningful implementation change.
   - On the production run, Flyway used the pooled connection by mistake. The migration completed. The production deployment must set `SPRING_FLYWAY_URL` to the direct host (no `-pooler`)
   - To run the app locally against Neon, set `SPRING_DOCKER_COMPOSE_ENABLED=false`
 
+- Phase 0 Part 3 split into 3a backend sign-in (built), 3b frontend base with a temporary landing page, 3c frontend sign-in (same branch name `feature/auth-sign-in`, merge the backend first)
+- Phase 0 Part 3a, backend sign-in (2026-12-01), on branch `feature/auth-sign-in` in the backend and root repos, not merged. `./mvnw verify` passed (136 tests):
+  - `V2__employees_first_failed_login.sql` adds `employees.first_failed_login_at`; the schema file is updated
+  - Endpoints under `/api/v1/auth`: `GET /csrf`, `POST /sign-in`, `POST /session/refresh`, `POST /session/sign-out`, `GET /me`
+  - Cookies: `__Host-access` (JWT, Path=/, 15 min) and `__Secure-refresh` (Path=/api/v1/auth/session, until the family ends); both httpOnly, always Secure, no Domain, SameSite from `COOKIE_SAMESITE` (default Strict). `XSRF-TOKEN` is readable by JavaScript and sent back as `X-XSRF-TOKEN`
+  - `app.cookie.secure` and `app.cookie.domain` were removed. The env files still set `COOKIE_SECURE` and `COOKIE_DOMAIN` (now ignored) and set `COOKIE_SAMESITE=Lax`; the owner changes it to `Strict` or deletes the line
+  - Sign-in limits are in `app.auth.*` (S08 values). Rate limit: Bucket4j in memory per IP and email (Caffeine-bounded), behind `SignInRateLimiter`
+  - Every request reloads the employee and checks that the session family is still active, so suspension, sign-out and refresh reuse end access at once
+  - `CurrentStaff.requireBranch` and `branchScope` for service-layer branch rules; role hierarchy Super Admin > Manager > Supervisor > Receptionist
+  - `AuditService.recordSystem` writes `ACCOUNT_LOCKED`. Login lines use logger `login`; refresh reuse logs `REFRESH_REUSE` on logger `security`
+  - An unknown `Origin` is refused by the existing CORS check (403, plain body, not a problem detail)
+
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
@@ -77,7 +89,7 @@ Update this file after every meaningful implementation change.
 - Self-hosted GitHub runner on the Oracle server; staging exists on the same server
 - `proxy.ts` replaces `middleware.ts`; PDF only for reports
 - Phase 0 decisions (2026-11-26):
-  - Sign-in lock window is counted from the first failure. Needs a first-failure timestamp column on `employees`, added by a V2 migration in Part 3 (owner approved this schema change; update the schema file with it)
+  - Sign-in lock window is counted from the first failure: `employees.first_failed_login_at`, added by V2 in Part 3a (owner approved this schema change; schema file updated)
   - Staging is set up in Phase 0 after Parts 1 to 4, with NGINX limited to TLS, routing and trusted client IP
   - Sign-in rate-limit counts use Bucket4j in memory behind an interface, moving to Redis later
   - Forgot password: 3 requests per 15 minutes per email, and 5 per 15 minutes per IP. Known and unknown emails get the same response. Added to S08 on 2026-11-27
@@ -87,6 +99,15 @@ Update this file after every meaningful implementation change.
   - Sign-in shows Pending or suspended status only after a correct password. A Pending account has no password, so it gets the generic error
   - Frontend layout: routes in `app/`, feature code in `features/<name>/`
   - CI uses GitHub-hosted runners until the Oracle self-hosted runner exists (temporary departure from S12)
+- Phase 0 Part 3 decisions (owner, 2026-12-01):
+  - A locked account is reported only after a correct password. Wrong passwords during a lock get the generic error, are not counted and do not move the lock
+  - Every request reloads the employee (status, role, branch); a 15-minute stale token is not accepted
+  - A refresh-token family ends 7 days after sign-in; rotation never extends it
+  - Another branch's record returns 404
+  - Suspended and deactivated accounts get the same error (`ACCOUNT_NOT_ACTIVE`), only after a correct password
+  - No grace window for refresh reuse; the frontend sends one refresh at a time (one shared promise per tab, `navigator.locks` across tabs)
+  - Cookies: `__Host-` access cookie at Path=/, `__Secure-` refresh cookie at `/api/v1/auth/session`, SameSite Strict, always Secure, no Domain. New CSRF token after sign-in. JWT HS256 with issuer, audience, `exp` and `nbf` checked. BCrypt cost 12
+  - Frontend is part of Part 3: a base with a temporary landing page, then the sign-in page. No locale prefix in URLs, English messages only for now, placeholder role pages after sign-in, forgot-password link hidden until Part 4
 
 ## Session Notes
 

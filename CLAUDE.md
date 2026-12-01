@@ -12,7 +12,7 @@ This folder holds one product in three parts. `hotel-reservation/` and `frontend
 - `refs/` — UI reference images (homepage, rooms, reservation summary, higher-role screens). Visual inspiration only; `context/ui-context.md` is the spec.
 - `.claude/skills/` — project-local skills, run as slash commands (`/architect`, `/kickoff`, and others).
 
-Current state: the backend has the domain model and a shared base, with no features yet. `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums. The base is the request ID filter, RFC 7807 error handling and a deny-by-default security filter chain. There is no sign-in yet, and no repositories, services, feature controllers or DTOs. The frontend is still the default `create-next-app` page. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
+Current state: the backend has the domain model and a shared base, with no features yet. `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums. The base is the request ID filter, RFC 7807 error handling and a deny-by-default security filter chain. Staff sign-in (Phase 0 Part 3a, `auth/`) adds cookie JWT sessions, CSRF, the sign-in lock and rate limit, role hierarchy and the `CurrentStaff` branch helper; no other feature exists yet. The frontend is still the default `create-next-app` page. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
 
 ## Commands
 
@@ -74,8 +74,8 @@ Which package owns which table is listed in `context/architecture.md`. Features 
 - Entities map to the Flyway schema; they must not be returned from an API. Use separate request/response DTOs. Map between them with MapStruct.
 - Statuses and types are stored as text with CHECK constraints, so map Java enums with `@Enumerated(EnumType.STRING)`, never ordinal or database enums.
 - Concurrency-sensitive state (inventory per night, reservation overlap) is guarded in SQL (guarded update, exclusion constraint). Do not replace those with application-level checks.
-- Cross-cutting pieces in place: the RFC 7807 exception handler with stable error codes (`exceptions/`), the request-ID filter feeding the logs (`config/RequestIdFilter`), the injected `Clock` (`config/TimeConfig`) and a deny-by-default security filter chain (`security/SecurityConfig`). Still to add in Phase 0 Part 3: cookie JWT auth and the CSRF cookie (CSRF is at the Spring default).
-- Dependencies present: JPA, Flyway (Postgres), Redis, Mail, Security, Thymeleaf (email templates), Validation, Web MVC, Lombok. Also in `pom.xml`, not used by code yet: jjwt, MapStruct, springdoc, Stripe, Cloudinary, Bucket4j, Resilience4j, Caffeine, ShedLock, Sentry, AspectJ starter.
+- Cross-cutting pieces in place: the RFC 7807 exception handler with stable error codes (`exceptions/`), the request-ID filter feeding the logs (`config/RequestIdFilter`), the injected `Clock` (`config/TimeConfig`), a deny-by-default security filter chain with cookie JWT auth and the CSRF cookie (`security/SecurityConfig`), and branch rules for services (`security/CurrentStaff`).
+- Dependencies present: JPA, Flyway (Postgres), Redis, Mail, Security, Thymeleaf (email templates), Validation, Web MVC, Lombok, jjwt, MapStruct, springdoc, Bucket4j, Caffeine. Also in `pom.xml`, not used by code yet: Stripe, Cloudinary, Resilience4j, ShedLock, Sentry, AspectJ starter.
 - Config properties live under `app.*` in `application.yaml` (`app.jwt`, `app.cookie`, `app.client-ip`, `app.stripe`, `app.cloudinary`, `app.mail`); bind them with `@ConfigurationProperties` rather than scattered `@Value`.
 - Tests: `TestcontainersConfiguration` provides Postgres and Redis containers; reuse it for integration tests instead of an in-memory database.
 

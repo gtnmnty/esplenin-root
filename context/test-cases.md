@@ -125,13 +125,13 @@ Scope items: 21, 46, 57
 
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-021-01 | 21 | Valid sign-in sets httpOnly Secure cookies; access token lasts 15 minutes, refresh token 7 days | Integration | Must | NOT WRITTEN |  |
-| TC-021-02 | 21 | 5 failed sign-ins in 15 minutes lock the account for 30 minutes | Integration | Must | NOT WRITTEN | Controllable clock |
+| TC-021-01 | 21 | Valid sign-in sets httpOnly Secure cookies; access token lasts 15 minutes, refresh token 7 days | Integration | Must | PASSING | `AuthFlowTests` |
+| TC-021-02 | 21 | 5 failed sign-ins in 15 minutes lock the account for 30 minutes | Integration | Must | PASSING | `AuthFlowTests`, `EmployeeSignInRulesTests`; controllable clock |
 | TC-021-03 | 21 | A password reset does not clear the lock | Integration | Must | NOT WRITTEN |  |
-| TC-021-04 | 21 | The 6th sign-in attempt in 15 minutes for the same IP and email returns 429 | Integration | Must | NOT WRITTEN |  |
-| TC-021-05 | 21 | Refresh token rotates; reusing an old refresh token ends the session family | Integration | Must | NOT WRITTEN |  |
-| TC-021-06 | 21 | Login logs contain no password and no typed email | Integration | Must | NOT WRITTEN |  |
-| TC-021-07 | 21 | A state-changing request without the CSRF token is refused | Integration | Must | NOT WRITTEN |  |
+| TC-021-04 | 21 | The 6th sign-in attempt in 15 minutes for the same IP and email returns 429 | Integration | Must | PASSING | `AuthFlowTests` |
+| TC-021-05 | 21 | Refresh token rotates; reusing an old refresh token ends the session family | Integration | Must | PASSING | `AuthFlowTests` |
+| TC-021-06 | 21 | Login logs contain no password and no typed email | Integration | Must | PASSING | `AuthFlowTests` |
+| TC-021-07 | 21 | A state-changing request without the CSRF token is refused | Integration | Must | PASSING | `AuthFlowTests`, `CsrfDoubleSubmitTests` |
 | TC-021-08 | 21 | Password of 8 to 64 characters is accepted; 7 and 65 are refused | Unit | Must | NOT WRITTEN |  |
 | TC-021-09 | 21 | Password reset link expires after 10 minutes | Unit | Must | NOT WRITTEN | Controllable clock |
 | TC-046-01 | 46 | Manager invites by email; account stays Pending until the password is set | Integration | Must | NOT WRITTEN |  |
@@ -295,7 +295,7 @@ Scope items: 21, 12, 62
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-021-10 | 21 | Role matrix: every endpoint run as every role and branch matches the scope in S02 | Integration | Must | NOT WRITTEN | Generated test |
-| TC-021-11 | 21 | A staff member can never read or change another branch's data, including by guessing ids | Integration | Must | NOT WRITTEN |  |
+| TC-021-11 | 21 | A staff member can never read or change another branch's data, including by guessing ids | Integration | Must | NOT WRITTEN | Helper `CurrentStaff` unit-tested (`CurrentStaffTests`, 404 for another branch); needs feature endpoints |
 | TC-012-05 | 12 | No endpoint exposes another guest's booking by reservation number or id | Integration | Must | NOT WRITTEN |  |
 | TC-021-12 | 21 | API responses use DTOs; no password hashes, token hashes or internal fields appear | Integration | Must | NOT WRITTEN |  |
 | TC-021-13 | 21 | Errors use the RFC 7807 shape with a code and request id; no stack traces | Integration | Must | PASSING | `BackendBaseTests`, `ErrorDispatchTests`, `StructuredLoggingTests` |
@@ -316,7 +316,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-X13-01 | not-allowed 13 | No Expired status exists; a reservation is created only after payment succeeds or the email code is accepted | Integration | Must | NOT WRITTEN | |
-| TC-X16-01 | not-allowed 16 | A guest cannot sign in to the staff portal | Integration | Must | NOT WRITTEN | |
+| TC-X16-01 | not-allowed 16 | A guest cannot sign in to the staff portal | Integration | Must | PASSING | `AuthFlowTests` (an email with no employee gets `INVALID_CREDENTIALS`) |
 | TC-X17-01 | not-allowed 17 | A guest cannot choose a room number | Integration | Must | NOT WRITTEN | |
 | TC-X19-01 | not-allowed 19 | A guest cannot change dates, guest count or extend a stay | Integration | Must | NOT WRITTEN | |
 | TC-X23-01 | not-allowed 23 | A guest cannot pay by cash or bank transfer through the website | Integration | Must | NOT WRITTEN | |
@@ -346,7 +346,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Guest: Search and Price | 14 | 14 | 0 | 0 | 0 |
 | Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
-| Staff: Sign In and Accounts | 18 | 17 | 1 | 0 | 0 |
+| Staff: Sign In and Accounts | 18 | 11 | 1 | 6 | 0 |
 | Staff: Reservations and Changes | 21 | 21 | 0 | 0 | 0 |
 | Staff: Check-in, Check-out and Rooms | 13 | 13 | 0 | 0 | 0 |
 | Staff: Payments, Charges and Invoices | 9 | 9 | 0 | 0 | 0 |
@@ -355,7 +355,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Super Admin | 10 | 10 | 0 | 0 | 0 |
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
-| Not Allowed (S02 cannot list) | 23 | 23 | 0 | 0 | 0 |
-| **All** | **209** | **202** | **3** | **4** | **0** |
+| Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
+| **All** | **209** | **195** | **3** | **11** | **0** |
 
-Last updated: 2026-11-30 (Phase 0 Part 2: TC-021-13, 14, 15 and 20 passing)
+Last updated: 2026-12-01 (Phase 0 Part 3a: TC-021-01, 02, 04, 05, 06, 07 and TC-X16-01 passing)
