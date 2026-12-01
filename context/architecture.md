@@ -66,7 +66,7 @@ Frontend (Next.js App Router) route groups: public guest pages, `/staff/*`, `/ad
 
 - **PostgreSQL (Neon)**: all business data, checkout intents (deleted after completion or 24 h), audit log, outbox. App uses the pooled connection; Flyway uses the direct connection
 - **Cloudinary**: room photos (public). Bank transfer receipts are private, referenced by public id only, opened with short-lived signed links
-- **Redis**: shared cache, rate-limit counters, short-lived data. Checkout must not depend on it
+- **Redis**: shared cache, rate-limit counters, short-lived data. Checkout must not depend on it. The sign-in rate limit is in memory per instance until it moves to Redis
 - **Loki (via Logback JSON + Alloy)**: sign-in events, kept 30 days. The database keeps only `last_login_at`
 - **Stripe**: card data. It never reaches our servers
 
@@ -74,13 +74,17 @@ Schema lives in `hotel_schema_v4.1.md` (39 tables), written to follow v0.3 plus 
 
 ## Auth and Access Model
 
-- Staff sign in with email + password. 15-minute JWT access token, 7-day rotating refresh token (stored hashed, reuse ends the session family), both in httpOnly Secure cookies
-- 5 failed sign-ins in 15 minutes lock the account for 30 minutes; a password reset does not clear it. Sign-in is also limited to 5 attempts per 15 minutes per IP + email
+- Staff sign in with email + password (BCrypt cost 12). 15-minute JWT access token (HS256 only; issuer, audience, `exp` and `nbf` checked), 7-day rotating refresh token (stored hashed, reuse ends the session family with no grace window). The family ends 7 days after sign-in; rotation never extends it
+- Cookies: `__Host-access` (Path=/) and `__Secure-refresh` (Path=`/api/v1/auth/session`); both httpOnly, always Secure, no Domain, SameSite Strict (`COOKIE_SAMESITE`, Strict or Lax)
+- Endpoints: `GET /api/v1/auth/csrf`, `POST /api/v1/auth/sign-in`, `POST /api/v1/auth/session/refresh`, `POST /api/v1/auth/session/sign-out`, `GET /api/v1/auth/me`. Spring's default `/logout` is disabled
+- Every request reloads the employee (status, role, branch) and checks that the session family is still active, so suspension, sign-out and refresh reuse end access at once
+- 5 failed sign-ins within 15 minutes of the first failure (`employees.first_failed_login_at`) lock the account for 30 minutes; a password reset does not clear it. Attempts during a lock are not counted and do not move it. Sign-in is also limited to 5 attempts per 15 minutes per IP + email (429 `TOO_MANY_REQUESTS` with `Retry-After`; Bucket4j in memory for now, bounded by Caffeine)
+- Sign-in errors: unknown email, wrong password, Pending and locked accounts all get `INVALID_CREDENTIALS` (401). Suspended or deactivated get `ACCOUNT_NOT_ACTIVE` (403), only after a correct password
 - Staff accounts are created by invitation: one-time link, 48 h, token used up when the password is submitted (not on page load). Password reset link: 10 minutes. Password 8 to 64 characters
 - Branch Manager invites only Receptionists and Supervisors of their own branch. Only a Super Admin invites Managers or Super Admins. First Super Admin comes from a seed script
 - Guests have no accounts: a private link with a long random token (hash stored, tied to one reservation, valid until 30 days after checkout). History uses a separate token and a short history session
-- Role and branch are checked on the server for every request. `proxy.ts` is a convenience only. Receptionist, Supervisor and Manager see only their own branch; Super Admin sees all
-- CSRF token/header on every state-changing request; refresh cookie limited to the refresh path; CORS limited to known origins
+- Role and branch are checked on the server for every request. `proxy.ts` is a convenience only. Receptionist, Supervisor and Manager see only their own branch; Super Admin sees all. Another branch's record returns 404
+- CSRF token/header on every state-changing request, sign-in included (`__Host-XSRF-TOKEN` cookie readable by JavaScript, sent back as `X-XSRF-TOKEN`; a new token after sign-in); refresh cookie limited to the session path; CORS limited to known origins (an unknown `Origin` gets 403)
 
 ## Invariants
 
