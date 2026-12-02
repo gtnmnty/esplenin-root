@@ -42,7 +42,7 @@ If a change cannot be verified end to end quickly, the scope is too broad. Split
 
 Do not modify the following unless explicitly instructed:
 
-- `components/ui/*` (generated shadcn/ui components)
+- `components/ui/*` (generated shadcn/ui components). Exception approved by the owner (2026-12-02): corner sizes, the `link` and `destructive` colors, and formatting in `button`, `card`, `input` and `label`. After `shadcn add --overwrite`, repeat Step 4 of `reports/02-phase-0-part-3b-guide.md`.
 - `hotel_schema_v4.1.md` (stays unchanged until Monty says go; S09 in the project documentation v0.4 matches it)
 - Flyway migrations that have already run (fix mistakes with a new migration)
 - `.env` files and any secrets

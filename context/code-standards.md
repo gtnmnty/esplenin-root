@@ -92,5 +92,5 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05 to S13). Where this file 
 
 - Backend repo: one package per module: `auth`, `branches`, `rooms`, `availability`, `reservations`, `payments`, `billing`, `notifications`, `reports`, `audit`, `admin`
 - Frontend repo: Next.js App Router with route groups for public guest pages, `/staff/*` and `/admin`
-- `components/ui/` — generated shadcn/ui components (add with the CLI, do not hand-edit)
+- `components/ui/` — generated shadcn/ui components (add with the CLI, do not hand-edit). Exception approved by the owner (2026-12-02): corner sizes, the `link` and `destructive` colors, and formatting in `button`, `card`, `input` and `label`. After `shadcn add --overwrite`, repeat Step 4 of `reports/02-phase-0-part-3b-guide.md`.
 - Exact folder names beyond these are not defined yet. Confirm before creating new top-level folders

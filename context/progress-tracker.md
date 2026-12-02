@@ -48,7 +48,7 @@ Update this file after every meaningful implementation change.
   - To run the app locally against Neon, set `SPRING_DOCKER_COMPOSE_ENABLED=false`
 
 - Phase 0 Part 3 split into 3a backend sign-in (built), 3b frontend base with a temporary landing page, 3c frontend sign-in (same branch name `feature/auth-sign-in`, merge the backend first)
-- Phase 0 Part 3a, backend sign-in (2026-12-01), on branch `feature/auth-sign-in` in the backend and root repos, not merged. `./mvnw verify` passed (138 tests, with the review and audit fixes):
+- Phase 0 Part 3a, backend sign-in (2026-12-01), merged on 2026-12-01 (backend PRs #21 and #23, root PRs #13 and #15). `./mvnw verify` passed (138 tests, with the review and audit fixes):
   - `V2__employees_first_failed_login.sql` adds `employees.first_failed_login_at`; the schema file is updated
   - Endpoints under `/api/v1/auth`: `GET /csrf`, `POST /sign-in`, `POST /session/refresh`, `POST /session/sign-out`, `GET /me`
   - Cookies: `__Host-access` (JWT, Path=/, 15 min) and `__Secure-refresh` (Path=/api/v1/auth/session, until the family ends); both httpOnly, always Secure, no Domain, SameSite from `COOKIE_SAMESITE` (default Strict). `__Host-XSRF-TOKEN` (Path=/) is readable by JavaScript and sent back as `X-XSRF-TOKEN`
@@ -63,16 +63,27 @@ Update this file after every meaningful implementation change.
   - Audit fixes (`reports/01-staff-sign-in-part-3a-audit.md`, 2026-12-01): CSRF cookie renamed `__Host-XSRF-TOKEN` (L-1); JWT checks allow 30 seconds of clock skew between instances (L-4); signing in ends the session the browser already had, so a shared front-desk PC never keeps the previous person's session (L-2). L-3 (set-password must refuse more than 72 bytes) goes to Part 4; L-5 left as is
   - Docs sync (2026-12-01): project document v0.4 (S04 page 11 errors, S07, S08 lock and refresh defaults, endpoint groups), `architecture.md`, `code-standards.md` and `test-cases.md` updated to match. Backup of the document before the edit in the session scratchpad only
 
+- Phase 0 Part 3b, frontend base (2026-12-02), on branch `feature/frontend-base` in `frontend/`, staged, not committed or merged. `pnpm lint`, `pnpm build` and `pnpm audit` pass; the owner tested the home page. Guide: `reports/02-phase-0-part-3b-guide.md`; audits: `reports/04`, `05` and `06`:
+  - Tailwind with tokens: `app/tokens.css` is the only file with hex colors; `app/globals.css` links them to the shadcn names. Fonts through `next/font/google` (Plus Jakarta Sans, Cormorant Garamond, JetBrains Mono without preload)
+  - next-intl without a URL prefix, English only (`i18n/request.ts`, `messages/en.json`, `global.d.ts` for typed keys); TanStack Query provider (`app/providers.tsx`); shadcn button, input, label and card
+  - Temporary landing page at `/`. Page security headers in `next.config.ts` (nosniff, no-referrer, `frame-ancestors 'none'`); `X-Powered-By` off
+  - Owner decisions (2026-12-02): edits to `components/ui/*` are allowed for corner sizes (`rounded-sm` for buttons and inputs, `rounded-md` for cards), the `link` and `destructive` colors and formatting; repeat Step 4 of the 3b guide after any `shadcn add --overwrite`. Frontend code uses 4 spaces per indent. Exact versions for all main dependencies. The `cross-spawn` audit failure on `main` is fixed by this branch's lockfile (7.1.2)
+  - Not done: 3c (sign-in page); the guide's 3c part is `reports/03-phase-0-part-3c-guide.md`, not run yet
+
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a: commit the review and audit fixes, merge; then 3b and 3c), Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is built and waits for commit and merge; then 3c), Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
 - Oracle Always Free may reclaim an idle server. Check CPU, network and memory after one week
+- Frontend page security, left open on purpose (audit `reports/06-frontend-base-security-audit.md`, 2026-12-02):
+  - L-1: HSTS and a script policy (CSP) on pages. Check HSTS on staging (Part 5) and add it if Vercel does not. Design a nonce-based CSP in `proxy.ts` before the Phase 1 guest and payment pages go live (needs dynamic rendering; Stripe must be allowed; there is one `proxy.ts`, shared with the 3c route guard)
+  - L-3: pin the GitHub Actions in `frontend/.github/workflows/ci.yml` to full commit IDs before secrets or the self-hosted runner arrive. Dependabot keeps pinned IDs updated
+  - Also open from that audit: L-2 (turn off `experimental.agentFeedback`) and L-4 (move `shadcn` and `tw-animate-css` to dev dependencies)
 
 ## Architecture Decisions
 
@@ -112,6 +123,7 @@ Update this file after every meaningful implementation change.
   - No grace window for refresh reuse; the frontend sends one refresh at a time (one shared promise per tab, `navigator.locks` across tabs)
   - Cookies: `__Host-` access cookie at Path=/, `__Secure-` refresh cookie at `/api/v1/auth/session`, SameSite Strict, always Secure, no Domain. New CSRF token after sign-in. JWT HS256 with issuer, audience, `exp` and `nbf` checked. BCrypt cost 12
   - After the docs sync (owner, 2026-12-01): a Pending account always gets `INVALID_CREDENTIALS`, even with a password hash; a password over 64 characters at sign-in gets 400 `VALIDATION_FAILED` (it reveals nothing about the account); sign-out without cookies returns 204 (signing out is always safe to repeat); the 403 for an unknown `Origin` stays a plain CORS body, a documented exception to RFC 7807 (no browser page from another origin can read it)
+  - Role placeholder pages use strict matching (owner, 2026-12-02): a signed-in person who opens another role's page is sent to their own, even a Manager opening the Supervisor page. Revisit when the real dashboards exist
   - Frontend is part of Part 3: a base with a temporary landing page, then the sign-in page. No locale prefix in URLs, English messages only for now, placeholder role pages after sign-in, forgot-password link hidden until Part 4
 
 ## Session Notes
