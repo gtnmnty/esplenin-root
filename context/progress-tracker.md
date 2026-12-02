@@ -68,17 +68,18 @@ Update this file after every meaningful implementation change.
   - next-intl without a URL prefix, English only (`i18n/request.ts`, `messages/en.json`, `global.d.ts` for typed keys); TanStack Query provider (`app/providers.tsx`); shadcn button, input, label and card
   - Temporary landing page at `/`. Page security headers in `next.config.ts` (nosniff, no-referrer, `frame-ancestors 'none'`); `X-Powered-By` off
   - Owner decisions (2026-12-02): edits to `components/ui/*` are allowed for corner sizes (`rounded-sm` for buttons and inputs, `rounded-md` for cards), the `link` and `destructive` colors and formatting; repeat Step 4 of the 3b guide after any `shadcn add --overwrite`. Frontend code uses 4 spaces per indent. Exact versions for all main dependencies. The `cross-spawn` audit failure on `main` is fixed by this branch's lockfile (7.1.2)
-- Phase 0 Part 3c, frontend sign-in (2026-12-02), built on branch `feature/auth-sign-in` in `frontend/`, not committed or merged. Guide: `reports/03-phase-0-part-3c-guide.md`:
+- Phase 0 Part 3c, frontend sign-in (2026-12-02), committed and merged (frontend PR #14, branch `feature/auth-sign-in`). Guide: `reports/03-phase-0-part-3c-guide.md`:
   - Dev-only `/api/*` forwarding in `next.config.ts`; API client with CSRF and one refresh at a time (`lib/api.ts`); sign-in form, session functions and role page in `features/auth/`; pages `/staff/login`, `/staff/front-desk`, `/staff/supervisor`, `/staff/manager`, `/admin`; route guard `proxy.ts`
   - Departure from the guide: `experimental.agentFeedback` stays off (turned off in frontend PR #12)
   - `pnpm lint`, `pnpm build` and `pnpm audit --audit-level=high` pass. Guide checks 1 to 22 pass in headless Chrome against a throwaway Postgres. Checks 23 to 25 (screen reader, Firefox, Safari) not run
-  - `react-dom` moved to 19.3.1 to match `react` on this branch. The mismatch on `main` made `pnpm dev` log "Incompatible React versions"
+  - React fix applied and merged (frontend PR #13): `react-dom` is 19.3.1 and matches `react`. The old mismatch made `pnpm dev` log "Incompatible React versions"
+  - Audit `reports/07-frontend-sign-in-part-3c-audit.md` fixes (M-1 sign-in and sign-out share the refresh lock, L-1 to L-4, L-5 Playwright tests in `e2e/` run with `pnpm test:e2e`) are on branch `fix/auth-sign-in-audit`, not merged yet. M-2 is an open question below
 
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c is built and waits for review, commit and merge), Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c is merged, and its audit fixes wait for merge), Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
@@ -88,6 +89,7 @@ Update this file after every meaningful implementation change.
   - L-1: HSTS and a script policy (CSP) on pages. Check HSTS on staging (Part 5) and add it if Vercel does not. Design a nonce-based CSP in `proxy.ts` before the Phase 1 guest and payment pages go live (needs dynamic rendering; Stripe must be allowed; there is one `proxy.ts`, shared with the 3c route guard)
   - L-3: pin the GitHub Actions in `frontend/.github/workflows/ci.yml` to full commit IDs before secrets or the self-hosted runner arrive. Dependabot keeps pinned IDs updated
   - Also open from that audit: L-2 (turn off `experimental.agentFeedback`) and L-4 (move `shadcn` and `tw-animate-css` to dev dependencies)
+- Refresh reuse after a reload (audit `reports/07-frontend-sign-in-part-3c-audit.md`, M-2, 2026-12-02): if the page reloads after the backend rotates the refresh token but before the browser gets the answer, the next request sends the old token again. The backend ends the session and logs `REFRESH_REUSE`, and the person must sign in again. It showed up in an early Playwright test that reloaded two tabs at once, so a quick reload is enough, not only a slow connection. Accepted for now. Decide again if staff pages get forms where a sign-out loses work, or if staging logs show many `REFRESH_REUSE` warnings. Option if needed: the backend accepts the last used token for a few seconds. That reverses the "no grace window" decision of 2026-12-01 and weakens theft detection for that time
 
 ## Architecture Decisions
 
