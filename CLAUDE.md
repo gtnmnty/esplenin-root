@@ -6,13 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This folder holds one product in three parts. `hotel-reservation/` and `frontend/` are their own git repos. This root is also a git repo (remote: `gtnmnty/esplenin-root`) that tracks the context files, project skills and docs.
 
-- `hotel-reservation/` — Spring Boot 4.1.2 backend (Java 21, Maven wrapper). Its own git repo.
+- `hotel-reservation/` — Spring Boot 4.1.3 backend (Java 21, Maven wrapper). Its own git repo.
 - `frontend/` — Next.js 16.4.6 + React 19 + TypeScript app, pnpm. Its own git repo. Has its own `AGENTS.md`.
 - `context/` — the project specification and working rules (`architecture.md`, `code-standards.md`, `ai-workflow-rules.md`, `project-overview.md`, `progress-tracker.md`, `test-cases.md`, `ui-context.md`). Read `architecture.md` and `code-standards.md` before designing anything.
 - `refs/` — UI reference images (homepage, rooms, reservation summary, higher-role screens). Visual inspiration only; `context/ui-context.md` is the spec.
 - `.claude/skills/` — project-local skills, run as slash commands (`/architect`, `/kickoff`, and others).
 
-Current state: the backend has the domain model and a shared base, with no features yet. `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums. The base is the request ID filter, RFC 7807 error handling and a deny-by-default security filter chain. Staff sign-in (Phase 0 Part 3a, `auth/`) adds cookie JWT sessions, CSRF, the sign-in lock and rate limit, role hierarchy and the `CurrentStaff` branch helper; no other feature exists yet. The frontend is still the default `create-next-app` page. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
+Current state: the backend has the domain model and a shared base, with no features yet. `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums. The base is the request ID filter, RFC 7807 error handling and a deny-by-default security filter chain. Staff sign-in (Phase 0 Part 3a, `auth/`) adds cookie JWT sessions, CSRF, the sign-in lock and rate limit, role hierarchy and the `CurrentStaff` branch helper; no other feature exists yet. The frontend has a temporary landing page and staff sign-in (Phase 0 Parts 3b and 3c): the sign-in page, one page per role and the `proxy.ts` route guard. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
 
 ## Commands
 
@@ -39,7 +39,9 @@ Configuration: `application.yaml` reads everything from environment variables. I
 - Production build: `pnpm build`
 - Lint: `pnpm lint`
 
-There is no `test` script in `package.json` yet, so there is no frontend unit or E2E test command. The docs mention Vitest and Playwright, but neither is installed.
+- E2E tests: `pnpm test:e2e` (Playwright, `e2e/`). Run by hand: it needs the backend on :8081, the test accounts from `reports/03-phase-0-part-3c-guide.md` and `E2E_PASSWORD`.
+
+There is no unit test command yet: the docs mention Vitest, but it is not installed.
 
 Next.js 16 has breaking changes from earlier versions. Before writing frontend code, read the relevant guide in `frontend/node_modules/next/dist/docs/` as `frontend/AGENTS.md` instructs.
 
