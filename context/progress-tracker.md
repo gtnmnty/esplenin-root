@@ -75,13 +75,13 @@ Update this file after every meaningful implementation change.
   - React fix applied and merged (frontend PR #13): `react-dom` is 19.3.1 and matches `react`. The old mismatch made `pnpm dev` log "Incompatible React versions"
   - Audit `reports/07-frontend-sign-in-part-3c-audit.md` fixes (M-1 sign-in and sign-out share the refresh lock, L-1 to L-4, L-5 Playwright tests in `e2e/` run with `pnpm test:e2e`) are merged (frontend PR #15, branch `fix/auth-sign-in-audit`). The e2e tests run by hand, not in CI: they need the backend and a seeded database. M-2 is an open question below
 
-- Auth pages from `design/auth/` (2026-12-03), frontend only, on frontend branch `feature/auth-pages`: `/staff/login` (restyled), `/staff/forgot-password`, `/staff/set-password`, `/history`, `/staff/access-denied` and the 404 page. `pnpm lint`, `pnpm build` and `e2e/auth-pages.spec.ts` (4 tests, no backend needed) pass:
+- Auth pages from `design/auth/` (2026-12-03), frontend only, merged (frontend PR #17, branch `feature/auth-pages`): `/staff/login` (restyled), `/staff/forgot-password`, `/staff/set-password`, `/history`, `/staff/access-denied` and the 404 page. `pnpm lint`, `pnpm build` and `e2e/auth-pages.spec.ts` (4 tests, no backend needed) pass:
   - The mockups set the look. S04 and the owner decisions set the behavior, so "Keep me signed in", "Not used before", the invited email field and the booking reference field were left out. The sign-in page links to `/staff/forgot-password` (owner, 2026-12-03). One set-password page serves invitations and resets, with no strength meter, to match the Part 4 decisions. The invitation mockup's "you agree to the Terms" line was left out with that page
   - Forgot password, set password and `/history` only check the input, then say the feature is not available yet. They call no endpoint and read no token
   - Checked in headless Chrome at widths 60 to 1280: no sideways scroll, and no vertical scroll at 1280x720. Below about 100px some long words split. Not checked: the real backend, Firefox, Safari, phones, screen readers
   - Nothing redirects to `/staff/access-denied` yet
 
-- Phase 0 Part 4a, backend email outbox (2026-12-03), built on backend branch `feature/email-outbox`, not committed. Guide: `guides/01-phase-0-part-4a-guide.md`; audit: `reports/08-email-outbox-part-4a-audit.md`. `./mvnw clean verify` passed (160 tests):
+- Phase 0 Part 4a, backend email outbox (2026-12-03), merged (backend PR #24, branch `feature/email-outbox`); CI passed on `main`. Guide: `guides/01-phase-0-part-4a-guide.md`; audit: `reports/08-email-outbox-part-4a-audit.md`. `./mvnw clean verify` passed (160 tests):
   - Features queue an email through `EmailOutboxService` in their own transaction. A ShedLock job sends due emails every 30 seconds. Each try is counted before sending, and no transaction is open while sending. Settings are in `app.mail.*`; `app.scheduling.enabled` is off in tests
   - Audit findings M-1 to M-3, L-1 to L-3 and L-5 to L-9 are fixed. L-4 and L-10 are open questions below
   - `params` are emptied when an email is `SENT` or `FAILED`. `last_error` holds class names and the server's 3-digit code only. Staging and prod refuse to send without encryption (`starttls.required`)
@@ -91,7 +91,7 @@ Update this file after every meaningful implementation change.
 
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords (4a is merged; the auth pages are merged; 4b and 4c are next), Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
