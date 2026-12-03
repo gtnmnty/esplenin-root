@@ -75,6 +75,18 @@ Update this file after every meaningful implementation change.
   - React fix applied and merged (frontend PR #13): `react-dom` is 19.3.1 and matches `react`. The old mismatch made `pnpm dev` log "Incompatible React versions"
   - Audit `reports/07-frontend-sign-in-part-3c-audit.md` fixes (M-1 sign-in and sign-out share the refresh lock, L-1 to L-4, L-5 Playwright tests in `e2e/` run with `pnpm test:e2e`) are merged (frontend PR #15, branch `fix/auth-sign-in-audit`). The e2e tests run by hand, not in CI: they need the backend and a seeded database. M-2 is an open question below
 
+- Auth pages from `design/auth/` (2026-12-03), frontend only, on frontend branch `feature/auth-pages`: `/staff/login` (restyled), `/staff/forgot-password`, `/staff/set-password`, `/history`, `/staff/access-denied` and the 404 page. `pnpm lint`, `pnpm build` and `e2e/auth-pages.spec.ts` (4 tests, no backend needed) pass:
+  - The mockups set the look. S04 and the owner decisions set the behavior, so "Keep me signed in", "Not used before", the invited email field and the booking reference field were left out. The sign-in page links to `/staff/forgot-password` (owner, 2026-12-03). One set-password page serves invitations and resets, with no strength meter, to match the Part 4 decisions. The invitation mockup's "you agree to the Terms" line was left out with that page
+  - Forgot password, set password and `/history` only check the input, then say the feature is not available yet. They call no endpoint and read no token
+  - Checked in headless Chrome at widths 60 to 1280: no sideways scroll, and no vertical scroll at 1280x720. Below about 100px some long words split. Not checked: the real backend, Firefox, Safari, phones, screen readers
+  - Nothing redirects to `/staff/access-denied` yet
+
+- Phase 0 Part 4a, backend email outbox (2026-12-03), built on backend branch `feature/email-outbox`, not committed. Guide: `guides/01-phase-0-part-4a-guide.md`; audit: `reports/08-email-outbox-part-4a-audit.md`. `./mvnw clean verify` passed (160 tests):
+  - Features queue an email through `EmailOutboxService` in their own transaction. A ShedLock job sends due emails every 30 seconds. Each try is counted before sending, and no transaction is open while sending. Settings are in `app.mail.*`; `app.scheduling.enabled` is off in tests
+  - Audit findings M-1 to M-3, L-1 to L-3 and L-5 to L-9 are fixed. L-4 and L-10 are open questions below
+  - `params` are emptied when an email is `SENT` or `FAILED`. `last_error` holds class names and the server's 3-digit code only. Staging and prod refuse to send without encryption (`starttls.required`)
+  - Not checked: the guide's manual Mailpit steps, Brevo, Neon
+
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
@@ -84,10 +96,15 @@ Update this file after every meaningful implementation change.
 ## Open Questions
 
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
+- Email outbox (audit `reports/08-email-outbox-part-4a-audit.md`, 2026-12-03):
+  - L-4, for Part 4b: when a new link replaces an old one, cancel the old link's waiting email in the same transaction
+  - L-7, for Part 4b: put `@Email` on every email input, and check the seed command's input too
+  - L-10, for Part 5: check that Brevo click tracking is off, so the token is not stored in a tracking link
 - Oracle Always Free may reclaim an idle server. Check CPU, network and memory after one week
 - Frontend page security, left open on purpose (audit `reports/06-frontend-base-security-audit.md`, 2026-12-02):
   - L-1: HSTS and a script policy (CSP) on pages. Check HSTS on staging (Part 5) and add it if Vercel does not. Design a nonce-based CSP in `proxy.ts` before the Phase 1 guest and payment pages go live (needs dynamic rendering; Stripe must be allowed; there is one `proxy.ts`, shared with the 3c route guard)
   - L-3: pin the GitHub Actions in `frontend/.github/workflows/ci.yml` to full commit IDs before secrets or the self-hosted runner arrive. Dependabot keeps pinned IDs updated
+- `/history`: the `design/auth/html/booking.html` mockup asks for a booking reference and an email. S04 page 8 asks for the email only, which was built
 - Refresh reuse after a reload (audit `reports/07-frontend-sign-in-part-3c-audit.md`, M-2, 2026-12-02): if the page reloads after the backend rotates the refresh token but before the browser gets the answer, the next request sends the old token again. The backend ends the session and logs `REFRESH_REUSE`, and the person must sign in again. It showed up in an early Playwright test that reloaded two tabs at once, so a quick reload is enough, not only a slow connection. Accepted for now. Decide again if staff pages get forms where a sign-out loses work, or if staging logs show many `REFRESH_REUSE` warnings. Option if needed: the backend accepts the last used token for a few seconds. That reverses the "no grace window" decision of 2026-12-01 and weakens theft detection for that time
 
 ## Architecture Decisions
@@ -130,6 +147,14 @@ Update this file after every meaningful implementation change.
   - After the docs sync (owner, 2026-12-01): a Pending account always gets `INVALID_CREDENTIALS`, even with a password hash; a password over 64 characters at sign-in gets 400 `VALIDATION_FAILED` (it reveals nothing about the account); sign-out without cookies returns 204 (signing out is always safe to repeat); the 403 for an unknown `Origin` stays a plain CORS body, a documented exception to RFC 7807 (no browser page from another origin can read it)
   - Role placeholder pages use strict matching (owner, 2026-12-02): a signed-in person who opens another role's page is sent to their own, even a Manager opening the Supervisor page. Revisit when the real dashboards exist
   - Frontend is part of Part 3: a base with a temporary landing page, then the sign-in page. No locale prefix in URLs, English messages only for now, placeholder role pages after sign-in, forgot-password link hidden until Part 4
+- Phase 0 Part 4 decisions (owner, 2026-12-03). Split: 4a backend email outbox, 4b backend passwords and seed, 4c frontend (same branch name as 4b, merge the backend first). Invite and resend endpoints stay in Phase 3. No schema change:
+  - The first Super Admin is created by one backend command, off by default, that takes the email. Running it again sends a new link while the account is `PENDING`, and is refused otherwise
+  - Email retries wait 1 minute, 10 minutes, 1 hour, then 24 hours (5 attempts). An email whose link has already expired is not sent. The `EMAIL_FAILED` alert to a Super Admin is built later
+  - An expired, used or revoked link gets one error code, `TOKEN_INVALID`, and one message that fits invitations and resets, shown after the password is submitted
+  - The token is in the URL fragment (`/staff/set-password#token=`), so it never reaches a server log
+  - Audit actor: the employee for `INVITATION_ACCEPTED` and `PASSWORD_RESET_COMPLETED`, `SYSTEM` for the seed invitation
+  - Forgot password is its own page, `/staff/forgot-password`, linked from `/staff/login` (owner, 2026-12-03; first decided as a state inside `/staff/login`). The only strength hint is the 8 to 64 character rule
+  - At submit, an invitation needs a `PENDING` account and a reset needs an `ACTIVE` one; otherwise `TOKEN_INVALID`
 
 ## Session Notes
 

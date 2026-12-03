@@ -72,6 +72,8 @@ Extended palette (defined as tokens now, no role assigned yet; assign a role her
 
 Charts use one consistent color set with a Day / Week / Month / Year toggle.
 
+Auth pages (sign-in, forgot and set password, `/history`, access denied, 404) use their own palette from `design/auth/`: the `--auth-*` tokens in `frontend/app/tokens.css`, with Manrope (`--font-auth`) for text and Cormorant Garamond for titles. Field borders are darker than in the mockup to reach 3:1 contrast. Other pages keep the palette above.
+
 ## Typography
 
 | Role | Font | Variable |
