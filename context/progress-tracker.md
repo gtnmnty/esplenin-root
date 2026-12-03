@@ -52,14 +52,14 @@ Update this file after every meaningful implementation change.
   - `V2__employees_first_failed_login.sql` adds `employees.first_failed_login_at`; the schema file is updated
   - Endpoints under `/api/v1/auth`: `GET /csrf`, `POST /sign-in`, `POST /session/refresh`, `POST /session/sign-out`, `GET /me`
   - Cookies: `__Host-access` (JWT, Path=/, 15 min) and `__Secure-refresh` (Path=/api/v1/auth/session, until the family ends); both httpOnly, always Secure, no Domain, SameSite from `COOKIE_SAMESITE` (default Strict). `__Host-XSRF-TOKEN` (Path=/) is readable by JavaScript and sent back as `X-XSRF-TOKEN`
-  - `app.cookie.secure` and `app.cookie.domain` were removed. The env files still set `COOKIE_SECURE` and `COOKIE_DOMAIN` (now ignored) and set `COOKIE_SAMESITE=Lax`; the owner changes it to `Strict` or deletes the line
+  - `app.cookie.secure` and `app.cookie.domain` were removed. `COOKIE_SECURE` and `COOKIE_DOMAIN` in env files are ignored. The env files in use set `COOKIE_SAMESITE=Strict`; `.env.common` is no longer used (owner, 2026-12-03)
   - Sign-in limits are in `app.auth.*` (S08 values). Rate limit: Bucket4j in memory per IP and email (Caffeine-bounded), behind `SignInRateLimiter`
   - Every request reloads the employee and checks that the session family is still active, so suspension, sign-out and refresh reuse end access at once
   - `CurrentStaff.requireBranch` and `branchScope` for service-layer branch rules; role hierarchy Super Admin > Manager > Supervisor > Receptionist
   - `AuditService.recordSystem` writes `ACCOUNT_LOCKED`. Login lines use logger `login`; refresh reuse logs `REFRESH_REUSE` on logger `security`
   - An unknown `Origin` is refused by the existing CORS check (403, plain body, not a problem detail)
   - Error codes added: `INVALID_CREDENTIALS` (401: unknown email, wrong password, Pending, locked), `ACCOUNT_NOT_ACTIVE` (403: suspended or deactivated, after a correct password), `TOO_MANY_REQUESTS` (429 with `Retry-After`). No `ACCOUNT_LOCKED` code
-  - Review fixes (uncommitted in the backend working tree on 2026-12-01): a locked account always gets `INVALID_CREDENTIALS`; `ACCOUNT_LOCKED` error code removed; the session is created in the same transaction as the reset counters; Spring's `/logout` disabled; `GET /me` needs sign-in by method security; an access token without subject or session claim is refused
+  - Review fixes (2026-12-01, merged): a locked account always gets `INVALID_CREDENTIALS`; `ACCOUNT_LOCKED` error code removed; the session is created in the same transaction as the reset counters; Spring's `/logout` disabled; `GET /me` needs sign-in by method security; an access token without subject or session claim is refused
   - Audit fixes (`reports/01-staff-sign-in-part-3a-audit.md`, 2026-12-01): CSRF cookie renamed `__Host-XSRF-TOKEN` (L-1); JWT checks allow 30 seconds of clock skew between instances (L-4); signing in ends the session the browser already had, so a shared front-desk PC never keeps the previous person's session (L-2). L-3 (set-password must refuse more than 72 bytes) goes to Part 4; L-5 left as is
   - Docs sync (2026-12-01): project document v0.4 (S04 page 11 errors, S07, S08 lock and refresh defaults, endpoint groups), `architecture.md`, `code-standards.md` and `test-cases.md` updated to match. Backup of the document before the edit in the session scratchpad only
 
@@ -73,13 +73,13 @@ Update this file after every meaningful implementation change.
   - Departure from the guide: `experimental.agentFeedback` stays off (turned off in frontend PR #12)
   - `pnpm lint`, `pnpm build` and `pnpm audit --audit-level=high` pass. Guide checks 1 to 22 pass in headless Chrome against a throwaway Postgres. Checks 23 to 25 (screen reader, Firefox, Safari) not run
   - React fix applied and merged (frontend PR #13): `react-dom` is 19.3.1 and matches `react`. The old mismatch made `pnpm dev` log "Incompatible React versions"
-  - Audit `reports/07-frontend-sign-in-part-3c-audit.md` fixes (M-1 sign-in and sign-out share the refresh lock, L-1 to L-4, L-5 Playwright tests in `e2e/` run with `pnpm test:e2e`) are on branch `fix/auth-sign-in-audit`, not merged yet. M-2 is an open question below
+  - Audit `reports/07-frontend-sign-in-part-3c-audit.md` fixes (M-1 sign-in and sign-out share the refresh lock, L-1 to L-4, L-5 Playwright tests in `e2e/` run with `pnpm test:e2e`) are merged (frontend PR #15, branch `fix/auth-sign-in-audit`). The e2e tests run by hand, not in CI: they need the backend and a seeded database. M-2 is an open question below
 
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c is merged, and its audit fixes wait for merge), Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords, Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
@@ -88,7 +88,6 @@ Update this file after every meaningful implementation change.
 - Frontend page security, left open on purpose (audit `reports/06-frontend-base-security-audit.md`, 2026-12-02):
   - L-1: HSTS and a script policy (CSP) on pages. Check HSTS on staging (Part 5) and add it if Vercel does not. Design a nonce-based CSP in `proxy.ts` before the Phase 1 guest and payment pages go live (needs dynamic rendering; Stripe must be allowed; there is one `proxy.ts`, shared with the 3c route guard)
   - L-3: pin the GitHub Actions in `frontend/.github/workflows/ci.yml` to full commit IDs before secrets or the self-hosted runner arrive. Dependabot keeps pinned IDs updated
-  - Also open from that audit: L-2 (turn off `experimental.agentFeedback`) and L-4 (move `shadcn` and `tw-animate-css` to dev dependencies)
 - Refresh reuse after a reload (audit `reports/07-frontend-sign-in-part-3c-audit.md`, M-2, 2026-12-02): if the page reloads after the backend rotates the refresh token but before the browser gets the answer, the next request sends the old token again. The backend ends the session and logs `REFRESH_REUSE`, and the person must sign in again. It showed up in an early Playwright test that reloaded two tabs at once, so a quick reload is enough, not only a slow connection. Accepted for now. Decide again if staff pages get forms where a sign-out loses work, or if staging logs show many `REFRESH_REUSE` warnings. Option if needed: the backend accepts the last used token for a few seconds. That reverses the "no grace window" decision of 2026-12-01 and weakens theft detection for that time
 
 ## Architecture Decisions

@@ -65,7 +65,7 @@ When behavior changes, the project documentation and the schema file must be upd
 
 1. The current unit works end to end within its defined scope and the S02 scope numbers it covers are listed
 2. No invariant defined in `architecture.md` was violated
-3. Tests are written and pass: backend `./mvnw verify` (in `hotel-reservation/`, Docker required for Testcontainers), frontend `pnpm build` and `pnpm lint`. The frontend has no test script yet; add one (Vitest/Playwright per `code-standards.md`) before relying on it. The unit's cases in `test-cases.md` are listed, and no `Must` case is failing or not written
+3. Tests are written and pass: backend `./mvnw verify` (in `hotel-reservation/`, Docker required for Testcontainers), frontend `pnpm build` and `pnpm lint`. Playwright E2E tests run by hand with `pnpm test:e2e`; there is no frontend unit test script yet, so add Vitest (per `code-standards.md`) before relying on unit tests. The unit's cases in `test-cases.md` are listed, and no `Must` case is failing or not written
 4. Access rules checked for every role and branch
 5. Audit log entries, error states, empty states and translatable texts are in place
 6. `progress-tracker.md` reflects the completed work
