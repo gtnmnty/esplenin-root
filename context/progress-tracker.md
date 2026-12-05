@@ -126,6 +126,7 @@ Update this file after every meaningful implementation change.
 - Design page decisions (owner, 2026-12-05):
   - Payment status is derived, not stored: Unpaid blue, Partially paid yellow, Paid green, Refunded grey, Outstanding red (`ui-context.md`)
   - Every non-auth page uses the `--auth-*` palette and Manrope; charts are SVG, not Recharts (`ui-context.md`)
+  - Exception: the homepage follows `design/homepage/` with the `--gilt-*` palette, scoped to the homepage wrapper. It adds About, Amenities, "Find your room" and the closing call to action; no newsletter (`ui-context.md`)
   - Record payment cannot exceed the balance owed; the server must refuse it too
   - No currency conversion: company revenue is totalled per currency, and money reports are per branch
   - Closing a branch cancels future reservations, refunds everything paid automatically and emails each guest. It is refused while guests are checked in
