@@ -83,6 +83,8 @@ Auth pages (sign-in, forgot and set password, `/history`, access denied, 404) us
 
 All other pages (guest site, booking, manage, staff dashboards) use the same `--auth-*` palette and Manrope, because every mockup in `design/` ends with that theme ("Terracotta and Midnight") (owner decision, 2026-12-05). The navy, cream and gold tokens above stay defined; the status colors above are unchanged and used everywhere.
 
+Exception: the homepage (`/`) follows `design/homepage/` with its own "Gilt" palette (owner decision, 2026-12-05). The `--gilt-*` tokens in `frontend/app/tokens.css` are used only there, set on the homepage's `[data-theme="gilt"]` wrapper, never on `:root`, so other pages keep the `--auth-*` palette after client-side navigation. The homepage shows the hero and search, the About block, room carousel, Amenities, reviews, the "Find your room" grid and the "Ready for a calmer stay?" call to action. The mockup's newsletter is left out (S04 "Left out on purpose").
+
 ## Typography
 
 | Role | Font | Variable |
