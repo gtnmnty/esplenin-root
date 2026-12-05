@@ -87,6 +87,15 @@ Update this file after every meaningful implementation change.
   - `params` are emptied when an email is `SENT` or `FAILED`. `last_error` holds class names and the server's 3-digit code only. Staging and prod refuse to send without encryption (`starttls.required`)
   - Not checked: the guide's manual Mailpit steps, Brevo, Neon
 
+- Remaining pages from `design/` (2026-12-05), frontend only, on frontend branch `feature/design-pages`, not merged yet. Built by three frontend agents and checked by a QA agent in five rounds; every route passed the final QA round. `pnpm lint`, `tsc` and `pnpm build` pass; the five Playwright specs in `e2e/` (guest, booking, staff, manager-admin, auth) pass 43 of 43 with no backend:
+  - Guest: `/`, `/rooms`, `/rooms/[roomTypeId]`, `/legal/[doc]`, `/privacy`, `/history/[token]`, `/book`, `/book/payment`, `/booking/[checkoutId]/confirmed`, `/manage/[token]`. Staff: `/staff/front-desk`, `/staff/supervisor`, `/staff/manager`, `/admin` (the Manager and Super Admin pages reuse the Front Desk and Supervisor sections)
+  - No endpoint is called except the auth session. Pages use sample data (`features/<area>/sample-data.ts`, marked `shortcut:`); every valid form submit shows "not available yet". Prices on guest pages come from `features/rooms/pricing.ts` for display only, until the price API exists. The payment page has a placeholder for Stripe's card form and no card inputs
+  - Shared pieces: `components/shared/` (status chip, price breakdown, money, modal, side panel, states, form fields, KPI card, SVG charts, data table, row menu), `features/guest-site/` (top bar, footer, search bar, room card), `features/staff/` (staff shell with the role check)
+  - Messages are split per area in `messages/en/{guest,booking,staff}.json`, merged in `i18n/request.ts`. `features/auth/role-page.tsx` and the `Landing` messages were removed (unused)
+  - Charts are SVG and every non-auth page uses the `--auth-*` palette; both are now recorded in `ui-context.md` (owner, 2026-12-05)
+  - Owner decisions applied (2026-12-05): Record payment refuses more than the balance owed; the Super Admin "Total revenue" card shows one total per currency (no conversion), and consolidated revenue or payments reports need one branch; a new legal version must be higher than the live one and cannot take effect in the past
+  - Checked in Chrome (and Edge for the guest routes) at 320 to 1440: no sideways scroll, no axe violations at 1280 and 375. Not checked: Firefox, Safari, real devices, screen readers, other languages, a close visual comparison with the mockups
+
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
@@ -104,10 +113,25 @@ Update this file after every meaningful implementation change.
 - Frontend page security, left open on purpose (audit `reports/06-frontend-base-security-audit.md`, 2026-12-02):
   - L-1: HSTS and a script policy (CSP) on pages. Check HSTS on staging (Part 5) and add it if Vercel does not. Design a nonce-based CSP in `proxy.ts` before the Phase 1 guest and payment pages go live (needs dynamic rendering; Stripe must be allowed; there is one `proxy.ts`, shared with the 3c route guard)
   - L-3: pin the GitHub Actions in `frontend/.github/workflows/ci.yml` to full commit IDs before secrets or the self-hosted runner arrive. Dependabot keeps pinned IDs updated
+- Design pages (`feature/design-pages`, 2026-12-05):
+  - In a production build, unknown ids on `/rooms/[id]`, `/legal/[doc]`, `/history/[token]`, `/book`, `/book/payment`, `/booking/[id]/confirmed` and `/manage/[token]` show the 404 page with `noindex`, but answer HTTP 200 (the partial prerender shell is sent first). Dev answers 404. Revisit when these pages read real data
+  - Docs sync needed (S02, S04, S08) for the owner decisions of 2026-12-05 below: branch closure emails guests, staff Reactivate, payment cap, legal version rule, revenue per currency
+  - Staff Reactivate: decided, but not built until S04 lists it
+  - The expired history link text hard-codes "30 days"; read the S08 value when the history API exists
 - `/history`: the `design/auth/html/booking.html` mockup asks for a booking reference and an email. S04 page 8 asks for the email only, which was built
 - Refresh reuse after a reload (audit `reports/07-frontend-sign-in-part-3c-audit.md`, M-2, 2026-12-02): if the page reloads after the backend rotates the refresh token but before the browser gets the answer, the next request sends the old token again. The backend ends the session and logs `REFRESH_REUSE`, and the person must sign in again. It showed up in an early Playwright test that reloaded two tabs at once, so a quick reload is enough, not only a slow connection. Accepted for now. Decide again if staff pages get forms where a sign-out loses work, or if staging logs show many `REFRESH_REUSE` warnings. Option if needed: the backend accepts the last used token for a few seconds. That reverses the "no grace window" decision of 2026-12-01 and weakens theft detection for that time
 
 ## Architecture Decisions
+
+- Design page decisions (owner, 2026-12-05):
+  - Payment status is derived, not stored: Unpaid blue, Partially paid yellow, Paid green, Refunded grey, Outstanding red (`ui-context.md`)
+  - Every non-auth page uses the `--auth-*` palette and Manrope; charts are SVG, not Recharts (`ui-context.md`)
+  - Record payment cannot exceed the balance owed; the server must refuse it too
+  - No currency conversion: company revenue is totalled per currency, and money reports are per branch
+  - Closing a branch cancels future reservations, refunds everything paid automatically and emails each guest. It is refused while guests are checked in
+  - A new legal document version must be higher than the live one, with an effective date of today or later
+  - Staff Reactivate is allowed for Suspended accounts only; Deactivated stays final
+  - `/manage` shows checked in and checked out as a stage next to Approved, so the guest sees why actions are disabled
 
 - Guests have no accounts; staff only. Guests use private token links (keeps booking simple, avoids password handling)
 - Cancel only, never delete (keeps a complete history for audit and refunds)
