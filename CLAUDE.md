@@ -12,7 +12,7 @@ This folder holds one product in three parts. `hotel-reservation/` and `frontend
 - `refs/` — UI reference images (homepage, rooms, reservation summary, higher-role screens). Visual inspiration only; `context/ui-context.md` is the spec.
 - `.claude/skills/` — project-local skills, run as slash commands (`/architect`, `/kickoff`, and others).
 
-Current state: the backend has the domain model and a shared base, with no features yet. `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums. The base is the request ID filter, RFC 7807 error handling and a deny-by-default security filter chain. Staff sign-in (Phase 0 Part 3a, `auth/`) adds cookie JWT sessions, CSRF, the sign-in lock and rate limit, role hierarchy and the `CurrentStaff` branch helper; no other feature exists yet. The frontend has a temporary landing page and staff sign-in (Phase 0 Parts 3b and 3c): the sign-in page, one page per role and the `proxy.ts` route guard. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
+Current state: `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums. The base is the request ID filter, RFC 7807 error handling and a deny-by-default security filter chain. The backend features so far are staff sign-in (Phase 0 Part 3a, `auth/`: cookie JWT sessions, CSRF, the sign-in lock and rate limit, role hierarchy and the `CurrentStaff` branch helper), the email outbox (Part 4a, `notifications/`) and passwords (Part 4b: forgot password, set password and the first Super Admin command). No other backend feature exists yet. The frontend has working staff sign-in with the `proxy.ts` route guard, plus the guest and staff pages from the mockups, homepage included. Apart from the sign-in session, those pages call no endpoint: they use sample data, and forgot password and set password are not wired yet (Part 4c). `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
 
 ## Commands
 
@@ -21,10 +21,12 @@ Current state: the backend has the domain model and a shared base, with no featu
 On Windows use `mvnw.cmd` in place of `./mvnw`.
 
 - Start the app: `./mvnw spring-boot:run` (dev profile is the default)
+- Start with Swagger UI: `./mvnw spring-boot:run -Pswagger-ui` (local only; builds without the profile ship no Swagger UI, and `/v3/api-docs` still works in dev)
 - Build and run all tests: `./mvnw verify`
 - Run one test class: `./mvnw test -Dtest=HotelReservationApplicationTests`
 - Run one test method: `./mvnw test -Dtest=HotelReservationApplicationTests#methodName`
 - Run the app with Testcontainers-backed services: `TestHotelReservationApplication` (main method in `src/test`)
+- Create the first Super Admin (PowerShell): `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--app.seed.super-admin-email=you@example.test --server.port=0"`. Add `--app.seed.super-admin-name=...` to name the account. It queues the invitation and stops; a running app sends the email. Running it again sends a new link while the account is `PENDING`; any other account is refused. Pass the setting on the command line only.
 
 Tests use Testcontainers, so Docker must be running. `TestcontainersConfiguration` starts `postgres:18` and `redis:8.2`.
 
@@ -39,7 +41,7 @@ Configuration: `application.yaml` reads everything from environment variables. I
 - Production build: `pnpm build`
 - Lint: `pnpm lint`
 
-- E2E tests: `pnpm test:e2e` (Playwright, `e2e/`). Run by hand: it needs the backend on :8081, the test accounts from `reports/03-phase-0-part-3c-guide.md` and `E2E_PASSWORD`.
+- E2E tests: `pnpm test:e2e` (Playwright, `e2e/`). Run by hand. The page specs need no backend; `session.spec.ts` needs the backend on :8081, the test accounts from `reports/03-phase-0-part-3c-guide.md` and `E2E_PASSWORD`.
 
 There is no unit test command yet: the docs mention Vitest, but it is not installed.
 

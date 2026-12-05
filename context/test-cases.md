@@ -127,22 +127,35 @@ Scope items: 21, 46, 57
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-021-01 | 21 | Valid sign-in sets httpOnly Secure cookies; access token lasts 15 minutes, refresh token 7 days | Integration | Must | PASSING | `AuthFlowTests` |
 | TC-021-02 | 21 | 5 failed sign-ins within 15 minutes of the first failure lock the account for 30 minutes; during the lock the right and wrong password get the same `INVALID_CREDENTIALS`, and those attempts do not count or move the lock | Integration | Must | PASSING | `AuthFlowTests`, `EmployeeSignInRulesTests`; controllable clock |
-| TC-021-03 | 21 | A password reset does not clear the lock | Integration | Must | NOT WRITTEN |  |
+| TC-021-03 | 21 | A password reset does not clear the lock | Integration | Must | PASSING | `PasswordFlowTests` |
 | TC-021-04 | 21 | The 6th sign-in attempt in 15 minutes for the same IP and email returns 429 | Integration | Must | PASSING | `AuthFlowTests` |
 | TC-021-05 | 21 | Refresh token rotates; reusing an old refresh token ends the session family | Integration | Must | PASSING | `AuthFlowTests` |
 | TC-021-06 | 21 | Login logs contain no password and no typed email | Integration | Must | PASSING | `AuthFlowTests` |
-| TC-021-07 | 21 | A state-changing request without the CSRF token is refused | Integration | Must | PASSING | `AuthFlowTests`, `CsrfDoubleSubmitTests` |
-| TC-021-08 | 21 | Password of 8 to 64 characters is accepted; 7 and 65 are refused | Unit | Must | NOT WRITTEN |  |
-| TC-021-09 | 21 | Password reset link expires after 10 minutes | Unit | Must | NOT WRITTEN | Controllable clock |
+| TC-021-07 | 21 | A state-changing request without the CSRF token is refused | Integration | Must | PASSING | `AuthFlowTests`, `CsrfDoubleSubmitTests`, `PasswordFlowTests` (forgot and set password) |
+| TC-021-08 | 21 | Password of 8 to 64 characters is accepted; 7 and 65 are refused | Unit | Must | PASSING | `StaffPasswordTests` |
+| TC-021-09 | 21 | Password reset link expires after 10 minutes | Unit | Must | PASSING | `PasswordFlowTests` (integration, controllable clock; 1 second before works, exactly 10 minutes refused) |
+| TC-021-21 | 21 | Forgot password gives known and unknown emails the same answer (202, no body) | Integration | Must | PASSING | `PasswordFlowTests` |
+| TC-021-22 | 21 | Forgot password: the 4th request per email and the 6th per IP in 15 minutes get 429 with `Retry-After` | Integration | Must | PASSING | `PasswordFlowTests`; controllable clock for the window |
+| TC-021-23 | 21 | Only an Active account gets a reset link; Pending, Suspended and Deactivated get none | Integration | Must | PASSING | `PasswordFlowTests` |
+| TC-021-24 | 21 | A new reset request makes the old reset link stop working | Integration | Should | PASSING | `PasswordFlowTests` |
+| TC-021-25 | 21 | A completed reset ends every session of that person and writes `PASSWORD_RESET_COMPLETED` with the employee as actor | Integration | Must | PASSING | `PasswordFlowTests` |
+| TC-021-26 | 21 | A reset link is refused once the account is no longer Active (`TOKEN_INVALID`) | Integration | Must | PASSING | `PasswordFlowTests` |
+| TC-021-27 | 21 | Sign-in uses the same password rule; a password outside it gets 400 and does not count toward the lock | Integration | Must | PASSING | `PasswordFlowTests` |
+| TC-021-28 | 21 | Forgot password refuses a value that is not one email address (audit L-7) | Integration | Should | PASSING | `PasswordFlowTests` |
+| TC-021-29 | 21 | A password over 72 UTF-8 bytes is refused even within 64 characters; an emoji counts as one character | Unit | Must | PASSING | `StaffPasswordTests` (audit L-3) |
+| TC-021-30 | 21 | Two reset requests for one person at the same moment leave one live link and one waiting email | Concurrency | Should | PASSING | `PasswordFlowTests` (both requests wait on the employee row lock) |
+| TC-021-31 | 21 | One link submitted twice at the same moment works once; the other gets `TOKEN_INVALID` | Concurrency | Must | PASSING | `PasswordFlowTests` (both requests wait on the employee row lock) |
 | TC-046-01 | 46 | Manager invites by email; account stays Pending until the password is set | Integration | Must | NOT WRITTEN |  |
-| TC-046-02 | 46 | Opening the invitation link does not use it up; submitting the password does | Integration | Must | NOT WRITTEN |  |
-| TC-046-03 | 46 | Expired (48 hours), used and cancelled invitation links are refused | Integration | Must | NOT WRITTEN |  |
-| TC-046-04 | 46 | Resending an invitation makes the old link stop working | Integration | Should | NOT WRITTEN |  |
+| TC-046-02 | 46 | Opening the invitation link does not use it up; submitting the password does | Integration | Must | PASSING | `PasswordFlowTests` (invitation from the seed; a refused password leaves the link alive) |
+| TC-046-03 | 46 | Expired (48 hours), used and cancelled invitation links are refused | Integration | Must | PASSING | `PasswordFlowTests`: expired in `tc046_03`, used in `tc046_02`, replaced in `tc046_04`, unknown token in `tc046_03` |
+| TC-046-04 | 46 | Resending an invitation makes the old link stop working | Integration | Should | PASSING | `PasswordFlowTests` (seed re-run; the old waiting email is cancelled, audit L-4). Manager resend endpoint is Phase 3 |
 | TC-046-05 | 46 | Suspending or deactivating an account blocks sign-in and ends its sessions | Integration | Must | NOT WRITTEN | Sign-in side covered by `AuthFlowTests` (status set in the database); needs the suspend and deactivate endpoints |
 | TC-046-06 | 46 | Manager can invite only Receptionists and Supervisors of their own branch | Integration | Must | NOT WRITTEN |  |
 | TC-046-07 | 46 | Role changes by a Manager go up to Supervisor only | Integration | Must | NOT WRITTEN |  |
+| TC-046-08 | 46 | An invitation link is refused once the account is no longer Pending (`TOKEN_INVALID`) | Integration | Must | PASSING | `PasswordFlowTests` |
 | TC-057-01 | 57 | Super Admin manages employees of every branch, including Managers and Super Admins | Integration | Must | NOT WRITTEN |  |
-| TC-057-02 | 57 | First Super Admin is created by the seed script | Manual | Should | MANUAL-PENDING |  |
+| TC-057-02 | 57 | First Super Admin is created by the seed script | Manual | Should | MANUAL-PASSED | Run by hand by the developer on 2026-12-05 (command, invitation email, set password, sign-in); service side also in `PasswordFlowTests` |
+| TC-057-03 | 57 | The seed command is refused unless the email belongs to a Pending Super Admin | Integration | Must | PASSING | `PasswordFlowTests` (Active Super Admin, Pending Receptionist) |
 
 ## Staff: Reservations and Changes
 
@@ -303,7 +316,7 @@ Scope items: 21, 12, 62
 | TC-021-15 | 21 | CORS allows known origins only | Integration | Must | PASSING | `BackendBaseTests` |
 | TC-062-02 | 62 | Audit log rows cannot be updated or deleted, even directly in the database | Integration | Must | NOT WRITTEN |  |
 | TC-062-03 | 62 | Reservations and payments cannot be deleted at the database level | Integration | Must | NOT WRITTEN |  |
-| TC-021-16 | 21 | Logs contain no password, token or full card data; emails are masked where possible | Integration | Must | NOT WRITTEN |  |
+| TC-021-16 | 21 | Logs contain no password, token or full card data; emails are masked where possible | Integration | Must | NOT WRITTEN | Partly: password and link token in the set-password flow checked by `PasswordFlowTests`; card data and email masking not yet |
 | TC-021-17 | 21 | PostHog does not load until consent and never loads on /manage or /history | E2E | Should | NOT WRITTEN |  |
 | TC-021-18 | 21 | Guest pages pass accessibility checks (WCAG 2.1 AA) | E2E | Should | NOT WRITTEN |  |
 | TC-021-19 | 21 | Dependency scan passes in CI (Dependabot, npm audit, OWASP Dependency-Check) | Manual | Should | MANUAL-PENDING | CI job |
@@ -346,7 +359,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Guest: Search and Price | 14 | 14 | 0 | 0 | 0 |
 | Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
-| Staff: Sign In and Accounts | 18 | 11 | 1 | 6 | 0 |
+| Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
 | Staff: Reservations and Changes | 21 | 21 | 0 | 0 | 0 |
 | Staff: Check-in, Check-out and Rooms | 13 | 13 | 0 | 0 | 0 |
 | Staff: Payments, Charges and Invoices | 9 | 9 | 0 | 0 | 0 |
@@ -356,6 +369,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **209** | **195** | **3** | **11** | **0** |
+| **All** | **222** | **189** | **2** | **31** | **0** |
 
-Last updated: 2026-12-01 (Phase 0 Part 3a: TC-021-01, 02, 04, 05, 06, 07 and TC-X16-01 passing)
+Last updated: 2026-12-05 (Phase 0 Part 4b: TC-021-03, 08, 09, 21 to 31, TC-046-02, 03, 04, 08 and TC-057-03 passing; TC-057-02 manual passed)

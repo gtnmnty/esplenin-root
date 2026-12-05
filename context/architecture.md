@@ -18,7 +18,7 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05, S06, S07, S08, S09, S12)
 | Edge | NGINX on Oracle | TLS, load balancer, first rate limit, static/public cache |
 | Email | Spring Boot Mail + Thymeleaf; Mailpit (dev), Brevo (staging/prod) | Queued, retried, localized emails |
 | Jobs | Spring `@Scheduled` + ShedLock + `@Async` | One instance runs each job |
-| Mapping / docs | MapStruct, Lombok, springdoc-openapi | DTO mapping, boilerplate, Swagger UI |
+| Mapping / docs | MapStruct, Lombok, springdoc-openapi | DTO mapping, boilerplate, OpenAPI JSON (Swagger UI only with the local `swagger-ui` Maven profile) |
 | Frontend data | TanStack Query, React Hook Form + Zod, next-intl | Fetching, forms, translations |
 | PDF | OpenPDF / Flying Saucer | Invoices, receipts, reports (PDF only) |
 | Observability | Micrometer, Prometheus, Grafana, Logback JSON, Alloy, Loki, Sentry/GlitchTip, Uptime Kuma | Build last |
@@ -66,7 +66,7 @@ Frontend (Next.js App Router) route groups: public guest pages, `/staff/*`, `/ad
 
 - **PostgreSQL (Neon)**: all business data, checkout intents (deleted after completion or 24 h), audit log, outbox. App uses the pooled connection; Flyway uses the direct connection
 - **Cloudinary**: room photos (public). Bank transfer receipts are private, referenced by public id only, opened with short-lived signed links
-- **Redis**: shared cache, rate-limit counters, short-lived data. Checkout must not depend on it. The sign-in rate limit is in memory per instance until it moves to Redis
+- **Redis**: shared cache, rate-limit counters, short-lived data. Checkout must not depend on it. The sign-in and forgot-password rate limits are in memory per instance until they move to Redis
 - **Loki (via Logback JSON + Alloy)**: sign-in events, kept 30 days. The database keeps only `last_login_at`
 - **Stripe**: card data. It never reaches our servers
 
@@ -76,12 +76,14 @@ Schema lives in `hotel_schema_v4.1.md` (39 tables), written to follow v0.3 plus 
 
 - Staff sign in with email + password (BCrypt cost 12). 15-minute JWT access token (HS256 only; issuer, audience, `exp` and `nbf` checked), 7-day rotating refresh token (stored hashed, reuse ends the session family with no grace window). The family ends 7 days after sign-in; rotation never extends it
 - Cookies: `__Host-access` (Path=/) and `__Secure-refresh` (Path=`/api/v1/auth/session`); both httpOnly, always Secure, no Domain, SameSite Strict (`COOKIE_SAMESITE`, Strict or Lax)
-- Endpoints: `GET /api/v1/auth/csrf`, `POST /api/v1/auth/sign-in`, `POST /api/v1/auth/session/refresh`, `POST /api/v1/auth/session/sign-out`, `GET /api/v1/auth/me`. Spring's default `/logout` is disabled
+- Endpoints: `GET /api/v1/auth/csrf`, `POST /api/v1/auth/sign-in`, `POST /api/v1/auth/session/refresh`, `POST /api/v1/auth/session/sign-out`, `GET /api/v1/auth/me`, `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/set-password`. Spring's default `/logout` is disabled
 - Every request reloads the employee (status, role, branch) and checks that the session family is still active, so suspension, sign-out and refresh reuse end access at once
 - 5 failed sign-ins within 15 minutes of the first failure (`employees.first_failed_login_at`) lock the account for 30 minutes; a password reset does not clear it. Attempts during a lock are not counted and do not move it. Sign-in is also limited to 5 attempts per 15 minutes per IP + email (429 `TOO_MANY_REQUESTS` with `Retry-After`; Bucket4j in memory for now, bounded by Caffeine)
 - Sign-in errors: unknown email, wrong password, Pending and locked accounts all get `INVALID_CREDENTIALS` (401). Suspended or deactivated get `ACCOUNT_NOT_ACTIVE` (403), only after a correct password
-- Staff accounts are created by invitation: one-time link, 48 h, token used up when the password is submitted (not on page load). Password reset link: 10 minutes. Password 8 to 64 characters
-- Branch Manager invites only Receptionists and Supervisors of their own branch. Only a Super Admin invites Managers or Super Admins. First Super Admin comes from a seed script
+- Staff accounts are created by invitation: one-time link, 48 h, token used up when the password is submitted (not on page load). Password reset link: 10 minutes. Password 8 to 64 characters and at most 72 UTF-8 bytes; sign-in applies the same rule and refuses a password outside it with 400 `VALIDATION_FAILED`
+- Forgot password always answers 202, for known and unknown emails; only an `ACTIVE` account gets a link. Limits: 3 requests per email and 5 per IP every 15 minutes (429 `TOO_MANY_REQUESTS` with `Retry-After`)
+- Set password serves invitations and resets (204). An invitation needs a `PENDING` account and activates it; a reset needs an `ACTIVE` one and ends all its sessions. A link that is expired, used or revoked, or an account in the wrong state, gets 400 `TOKEN_INVALID`. A new link revokes the old one and cancels its waiting email in the same transaction. The token is in the URL fragment (`/staff/set-password#token=`)
+- Branch Manager invites only Receptionists and Supervisors of their own branch. Only a Super Admin invites Managers or Super Admins. The first Super Admin comes from a backend command that runs only when `app.seed.super-admin-email` is set; it can run again while the account is `PENDING` and is refused for any other account
 - Guests have no accounts: a private link with a long random token (hash stored, tied to one reservation, valid until 30 days after checkout). History uses a separate token and a short history session
 - Role and branch are checked on the server for every request. `proxy.ts` is a convenience only. Receptionist, Supervisor and Manager see only their own branch; Super Admin sees all. Another branch's record returns 404
 - CSRF token/header on every state-changing request, sign-in included (`__Host-XSRF-TOKEN` cookie readable by JavaScript, sent back as `X-XSRF-TOKEN`; a new token after sign-in); refresh cookie limited to the session path; CORS limited to known origins (an unknown `Origin` gets 403)
