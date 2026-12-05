@@ -51,6 +51,13 @@ Status colors are fixed and the same everywhere (tokens `--status-green`, `--sta
 | Reservation | Approved | green |
 | Reservation | Cancelled | grey |
 | Reservation | No Show | red |
+| Payment | Unpaid | blue |
+| Payment | Partially paid | yellow |
+| Payment | Paid | green |
+| Payment | Refunded | grey |
+| Payment | Outstanding | red |
+
+Payment status is not a stored column. It is worked out from the reservation's payments and balance; Outstanding means a balance left owed after checkout (owner decision, 2026-12-05).
 
 Status chips must also show the status text, never color alone.
 
@@ -70,9 +77,11 @@ Extended palette (defined as tokens now, no role assigned yet; assign a role her
 | `--palette-lime-moss` | `#A9B03F` | Lime moss |
 | `--palette-night-bordeaux` | `#490214` | Night bordeaux |
 
-Charts use one consistent color set with a Day / Week / Month / Year toggle.
+Charts use one consistent color set with a Day / Week / Month / Year toggle. The set, in order: `--auth-navy`, `--auth-accent`, `--auth-gold`, `--status-blue`, `--status-green` (`chartColors` in `frontend/components/shared/charts.tsx`). Slate (`--status-blue`) is below 3:1 against white, so every chart also has a text summary and a hidden data table.
 
-Auth pages (sign-in, forgot and set password, `/history`, access denied, 404) use their own palette from `design/auth/`: the `--auth-*` tokens in `frontend/app/tokens.css`, with Manrope (`--font-auth`) for text and Cormorant Garamond for titles. Field borders are darker than in the mockup to reach 3:1 contrast. Other pages keep the palette above.
+Auth pages (sign-in, forgot and set password, `/history`, access denied, 404) use their own palette from `design/auth/`: the `--auth-*` tokens in `frontend/app/tokens.css`, with Manrope (`--font-auth`) for text and Cormorant Garamond for titles. Field borders are darker than in the mockup to reach 3:1 contrast.
+
+All other pages (guest site, booking, manage, staff dashboards) use the same `--auth-*` palette and Manrope, because every mockup in `design/` ends with that theme ("Terracotta and Midnight") (owner decision, 2026-12-05). The navy, cream and gold tokens above stay defined; the status colors above are unchanged and used everywhere.
 
 ## Typography
 
@@ -107,7 +116,7 @@ Radius values are proposed, not confirmed. Define them as tokens (`--radius-sm`,
 
 ## Component Library
 
-shadcn/ui on top of Tailwind CSS. Components live in `components/ui/`. Add new ones with the CLI rather than writing from scratch. Charts: Recharts. Icons: Lucide React (the shadcn/ui default).
+shadcn/ui on top of Tailwind CSS. Components live in `components/ui/`. Add new ones with the CLI rather than writing from scratch. Charts: small SVG components in `frontend/components/shared/charts.tsx` (trend, bar, donut), each with `role="img"`, a text summary and a hidden data table. Recharts is not used (owner decision, 2026-12-05); revisit if reports need richer charts. Icons: Lucide React (the shadcn/ui default).
 
 ## Layout Patterns
 
