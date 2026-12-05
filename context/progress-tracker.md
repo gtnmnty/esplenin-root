@@ -83,11 +83,17 @@ Update this file after every meaningful implementation change.
 
 - Phase 0 Part 4a, backend email outbox (2026-12-03), merged (backend PR #24, branch `feature/email-outbox`); CI passed on `main`. Guide: `guides/01-phase-0-part-4a-guide.md`; audit: `reports/08-email-outbox-part-4a-audit.md`. `./mvnw clean verify` passed (160 tests):
   - Features queue an email through `EmailOutboxService` in their own transaction. A ShedLock job sends due emails every 30 seconds. Each try is counted before sending, and no transaction is open while sending. Settings are in `app.mail.*`; `app.scheduling.enabled` is off in tests
-  - Audit findings M-1 to M-3, L-1 to L-3 and L-5 to L-9 are fixed. L-4 and L-10 are open questions below
+  - Audit findings M-1 to M-3, L-1 to L-3 and L-5 to L-9 are fixed. L-4 was fixed in Part 4b; L-10 is an open question below
   - `params` are emptied when an email is `SENT` or `FAILED`. `last_error` holds class names and the server's 3-digit code only. Staging and prod refuse to send without encryption (`starttls.required`)
   - Not checked: the guide's manual Mailpit steps, Brevo, Neon
 
-- Remaining pages from `design/` (2026-12-05), frontend only, on frontend branch `feature/design-pages`, not merged yet. Built by three frontend agents and checked by a QA agent in five rounds; every route passed the final QA round. `pnpm lint`, `tsc` and `pnpm build` pass; the five Playwright specs in `e2e/` (guest, booking, staff, manager-admin, auth) pass 43 of 43 with no backend:
+- Phase 0 Part 4b, backend passwords and first Super Admin (2026-12-05), merged (backend PR #25, branch `feature/auth-passwords`); CI passed on `main`. Guide: `guides/02-phase-0-part-4b-guide.md`. `./mvnw verify` passed (186 tests) on the branch:
+  - `POST /api/v1/auth/forgot-password` and `POST /api/v1/auth/set-password`; error code `TOKEN_INVALID`; link lifetimes and forgot-password limits in `app.auth.*` (S08 values); links are built from `app.frontend-url`
+  - The password rule (`validation/StaffPassword`: 8 to 64 characters, at most 72 bytes) covers set password and sign-in, which closes Part 3a audit L-3
+  - The first Super Admin command (`SuperAdminSeed`) runs only when `app.seed.super-admin-email` is set. `SEED_SUPER_ADMIN_EMAIL` in `.env.example` is not read yet
+  - Review findings L-1 to L-3 are fixed. The seed command was checked by hand (owner, 2026-12-05)
+
+- Remaining pages from `design/` (2026-12-05), frontend only, merged (frontend PRs #18 and #19, branch `feature/design-pages`). Built by three frontend agents and checked by a QA agent in five rounds; every route passed the final QA round. `pnpm lint`, `tsc` and `pnpm build` pass; the five Playwright specs in `e2e/` (guest, booking, staff, manager-admin, auth) pass 43 of 43 with no backend:
   - Guest: `/`, `/rooms`, `/rooms/[roomTypeId]`, `/legal/[doc]`, `/privacy`, `/history/[token]`, `/book`, `/book/payment`, `/booking/[checkoutId]/confirmed`, `/manage/[token]`. Staff: `/staff/front-desk`, `/staff/supervisor`, `/staff/manager`, `/admin` (the Manager and Super Admin pages reuse the Front Desk and Supervisor sections)
   - No endpoint is called except the auth session. Pages use sample data (`features/<area>/sample-data.ts`, marked `shortcut:`); every valid form submit shows "not available yet". Prices on guest pages come from `features/rooms/pricing.ts` for display only, until the price API exists. The payment page has a placeholder for Stripe's card form and no card inputs
   - Shared pieces: `components/shared/` (status chip, price breakdown, money, modal, side panel, states, form fields, KPI card, SVG charts, data table, row menu), `features/guest-site/` (top bar, footer, search bar, room card), `features/staff/` (staff shell with the role check)
@@ -95,19 +101,18 @@ Update this file after every meaningful implementation change.
   - Charts are SVG and every non-auth page uses the `--auth-*` palette; both are now recorded in `ui-context.md` (owner, 2026-12-05)
   - Owner decisions applied (2026-12-05): Record payment refuses more than the balance owed; the Super Admin "Total revenue" card shows one total per currency (no conversion), and consolidated revenue or payments reports need one branch; a new legal version must be higher than the live one and cannot take effect in the past
   - Checked in Chrome (and Edge for the guest routes) at 320 to 1440: no sideways scroll, no axe violations at 1280 and 375. Not checked: Firefox, Safari, real devices, screen readers, other languages, a close visual comparison with the mockups
+  - The homepage was then rebuilt from the Gilt mockup, merged (frontend PR #20)
 
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords (4a is merged; the auth pages are merged; 4b and 4c are next), Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords (4a, 4b and the auth pages are merged; 4c is next, on frontend branch `feature/auth-passwords`), Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
 - Email outbox (audit `reports/08-email-outbox-part-4a-audit.md`, 2026-12-03):
-  - L-4, for Part 4b: when a new link replaces an old one, cancel the old link's waiting email in the same transaction
-  - L-7, for Part 4b: put `@Email` on every email input, and check the seed command's input too
   - L-10, for Part 5: check that Brevo click tracking is off, so the token is not stored in a tracking link
 - Oracle Always Free may reclaim an idle server. Check CPU, network and memory after one week
 - Frontend page security, left open on purpose (audit `reports/06-frontend-base-security-audit.md`, 2026-12-02):
@@ -156,6 +161,7 @@ Update this file after every meaningful implementation change.
   - Sign-in rate-limit counts use Bucket4j in memory behind an interface, moving to Redis later
   - Forgot password: 3 requests per 15 minutes per email, and 5 per 15 minutes per IP. Known and unknown emails get the same response. Added to S08 on 2026-11-27
   - API docs (springdoc) are for the owner only (2026-11-27). Enforced by turning them off in staging and production (PR #17); in dev they are open without sign-in on the owner's machine (decided 2026-11-29)
+  - Swagger UI is left out of normal builds (owner, 2026-12-05): the app depends on `springdoc-openapi-starter-webmvc-api`, and the UI comes only with the local Maven profile `-Pswagger-ui`. Reason: CVE-2026-144292 (CVSS 10) in DOMPurify 3.4.17 inside the `swagger-ui` webjar failed the dependency scan, and no swagger-ui release had DOMPurify 3.5.0 yet. Merged as backend PR #26 (branch `chore/swagger-ui-dev-only`)
   - Request ID: keep an incoming `X-Request-Id` only if it matches `[A-Za-z0-9-]{1,64}`, otherwise generate a UUID (2026-11-29). Superseded 2026-11-30: always a new UUID, incoming value ignored
   - Neon: apply V1 to both branches, staging first (2026-11-29)
   - Sign-in shows suspended or deactivated status only after a correct password. A Pending account has no password, so it gets the generic error (narrowed by the Part 3 decisions below)
@@ -169,7 +175,7 @@ Update this file after every meaningful implementation change.
   - Suspended and deactivated accounts get the same error (`ACCOUNT_NOT_ACTIVE`), only after a correct password
   - No grace window for refresh reuse; the frontend sends one refresh at a time (one shared promise per tab, `navigator.locks` across tabs)
   - Cookies: `__Host-` access cookie at Path=/, `__Secure-` refresh cookie at `/api/v1/auth/session`, SameSite Strict, always Secure, no Domain. New CSRF token after sign-in. JWT HS256 with issuer, audience, `exp` and `nbf` checked. BCrypt cost 12
-  - After the docs sync (owner, 2026-12-01): a Pending account always gets `INVALID_CREDENTIALS`, even with a password hash; a password over 64 characters at sign-in gets 400 `VALIDATION_FAILED` (it reveals nothing about the account); sign-out without cookies returns 204 (signing out is always safe to repeat); the 403 for an unknown `Origin` stays a plain CORS body, a documented exception to RFC 7807 (no browser page from another origin can read it)
+  - After the docs sync (owner, 2026-12-01): a Pending account always gets `INVALID_CREDENTIALS`, even with a password hash; a password over 64 characters at sign-in gets 400 `VALIDATION_FAILED` (it reveals nothing about the account; since Part 4b any password outside the full rule, 8 to 64 characters and at most 72 bytes, gets it); sign-out without cookies returns 204 (signing out is always safe to repeat); the 403 for an unknown `Origin` stays a plain CORS body, a documented exception to RFC 7807 (no browser page from another origin can read it)
   - Role placeholder pages use strict matching (owner, 2026-12-02): a signed-in person who opens another role's page is sent to their own, even a Manager opening the Supervisor page. Revisit when the real dashboards exist
   - Frontend is part of Part 3: a base with a temporary landing page, then the sign-in page. No locale prefix in URLs, English messages only for now, placeholder role pages after sign-in, forgot-password link hidden until Part 4
 - Phase 0 Part 4 decisions (owner, 2026-12-03). Split: 4a backend email outbox, 4b backend passwords and seed, 4c frontend (same branch name as 4b, merge the backend first). Invite and resend endpoints stay in Phase 3. No schema change:
