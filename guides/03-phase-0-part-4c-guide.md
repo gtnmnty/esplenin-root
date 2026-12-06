@@ -50,7 +50,7 @@ Why you need it: the page tests in `e2e/auth-pages.spec.ts` need no backend toda
 ## Before you start
 
 1. Part 4b is merged into the backend's `main`. Check with `git log --oneline -3` in `hotel-reservation/`.
-2. Your `frontend/` checkout is on `feature/design-pages` with uncommitted changes (`global.d.ts`, `i18n/request.ts`, `app/zz-agent1-preview-a/`, `app/zz-agent1-preview-b/`). Commit or stash them on that branch first, so they do not move into this branch.
+2. Your `frontend/` checkout has no uncommitted changes. If it does, commit or stash them first, so they do not move into this branch.
 3. In `frontend/`, run:
 
 ```powershell
