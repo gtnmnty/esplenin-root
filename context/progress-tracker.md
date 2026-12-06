@@ -186,6 +186,7 @@ Update this file after every meaningful implementation change.
   - Audit actor: the employee for `INVITATION_ACCEPTED` and `PASSWORD_RESET_COMPLETED`, `SYSTEM` for the seed invitation
   - Forgot password is its own page, `/staff/forgot-password`, linked from `/staff/login` (owner, 2026-12-03; first decided as a state inside `/staff/login`). The only strength hint is the 8 to 64 character rule
   - At submit, an invitation needs a `PENDING` account and a reset needs an `ACTIVE` one; otherwise `TOKEN_INVALID`
+  - After a password is set, the page ends any session already open in that browser, then loads `/staff/login` (owner, 2026-12-06, after the Part 4c audit). Reason: on a shared PC, `/staff/login` would otherwise send the new person to the signed-in person's dashboard. Still no automatic sign-in
 
 ## Session Notes
 
