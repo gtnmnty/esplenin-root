@@ -65,7 +65,7 @@ git pull
 git switch -c feature/auth-passwords
 ```
 
-4. The test accounts' password must be 8 to 64 characters and at most 72 bytes. After Part 4b, the backend refuses any other password at sign-in with `400 VALIDATION_FAILED`. If yours is shorter, create the accounts again with a longer one ("Create test accounts" in `reports/03-phase-0-part-3c-guide.md`), and set `E2E_PASSWORD` to it.
+4. The test accounts' password must be 8 to 64 characters and at most 72 bytes. After Part 4b, the backend refuses any other password at sign-in with `400 VALIDATION_FAILED`. If yours is shorter, create the accounts again with a longer one ("Create test accounts" in `guides/02-phase-0-part-3c-guide.md`), and set `E2E_PASSWORD` to it.
 
 ## Step 1: Let the API client accept an empty `202`
 
