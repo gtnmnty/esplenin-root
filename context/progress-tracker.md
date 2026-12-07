@@ -109,11 +109,11 @@ Update this file after every meaningful implementation change.
   - Forgot password and set password call the Part 4b endpoints. The token is read from the URL fragment only at submit. Sign-in uses the same password rule as the backend (8 to 64 characters, at most 72 bytes; spaces count)
   - A security audit found no Critical or High issue; its findings and the follow-ups are fixed. After a new password the page ends any open session, then loads `/staff/login`
   - The session tests were stale since the staff pages (PR #18): "Log out" is now in the account menu
-  - Not checked: the guide's 16 manual checks against the real backend (reset email, link, expiry, limits, seed invitation TC-057-02, no token in the backend log)
+  - The guide's 16 manual checks against the local backend passed (owner, 2026-12-07): reset email, link, expiry, limits, seed invitation (TC-057-02), no token in the backend log. Not checked: staging, Brevo
 
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords (4a, 4b and 4c are merged; the 4c manual checks are still to run), Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is next. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
