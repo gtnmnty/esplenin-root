@@ -63,12 +63,12 @@ Update this file after every meaningful implementation change.
   - Audit fixes (`reports/01-staff-sign-in-part-3a-audit.md`, 2026-12-01): CSRF cookie renamed `__Host-XSRF-TOKEN` (L-1); JWT checks allow 30 seconds of clock skew between instances (L-4); signing in ends the session the browser already had, so a shared front-desk PC never keeps the previous person's session (L-2). L-3 (set-password must refuse more than 72 bytes) goes to Part 4; L-5 left as is
   - Docs sync (2026-12-01): project document v0.4 (S04 page 11 errors, S07, S08 lock and refresh defaults, endpoint groups), `architecture.md`, `code-standards.md` and `test-cases.md` updated to match. Backup of the document before the edit in the session scratchpad only
 
-- Phase 0 Part 3b, frontend base (2026-12-02), merged (frontend PR #10; audit fixes in PR #12). `pnpm lint`, `pnpm build` and `pnpm audit` pass; the owner tested the home page. Guide: `reports/02-phase-0-part-3b-guide.md`; audits: `reports/04`, `05` and `06`:
+- Phase 0 Part 3b, frontend base (2026-12-02), merged (frontend PR #10; audit fixes in PR #12). `pnpm lint`, `pnpm build` and `pnpm audit` pass; the owner tested the home page. Guide: `guides/01-phase-0-part-3b-guide.md`; audits: `reports/04`, `05` and `06`:
   - Tailwind with tokens: `app/tokens.css` is the only file with hex colors; `app/globals.css` links them to the shadcn names. Fonts through `next/font/google` (Plus Jakarta Sans, Cormorant Garamond, JetBrains Mono without preload)
   - next-intl without a URL prefix, English only (`i18n/request.ts`, `messages/en.json`, `global.d.ts` for typed keys); TanStack Query provider (`app/providers.tsx`); shadcn button, input, label and card
   - Temporary landing page at `/`. Page security headers in `next.config.ts` (nosniff, no-referrer, `frame-ancestors 'none'`); `X-Powered-By` off
   - Owner decisions (2026-12-02): edits to `components/ui/*` are allowed for corner sizes (`rounded-sm` for buttons and inputs, `rounded-md` for cards), the `link` and `destructive` colors and formatting; repeat Step 4 of the 3b guide after any `shadcn add --overwrite`. Frontend code uses 4 spaces per indent. Exact versions for all main dependencies. The `cross-spawn` audit failure on `main` is fixed by this branch's lockfile (7.1.2)
-- Phase 0 Part 3c, frontend sign-in (2026-12-02), committed and merged (frontend PR #14, branch `feature/auth-sign-in`). Guide: `reports/03-phase-0-part-3c-guide.md`:
+- Phase 0 Part 3c, frontend sign-in (2026-12-02), committed and merged (frontend PR #14, branch `feature/auth-sign-in`). Guide: `guides/02-phase-0-part-3c-guide.md`:
   - Dev-only `/api/*` forwarding in `next.config.ts`; API client with CSRF and one refresh at a time (`lib/api.ts`); sign-in form, session functions and role page in `features/auth/`; pages `/staff/login`, `/staff/front-desk`, `/staff/supervisor`, `/staff/manager`, `/admin`; route guard `proxy.ts`
   - Departure from the guide: `experimental.agentFeedback` stays off (turned off in frontend PR #12)
   - `pnpm lint`, `pnpm build` and `pnpm audit --audit-level=high` pass. Guide checks 1 to 22 pass in headless Chrome against a throwaway Postgres. Checks 23 to 25 (screen reader, Firefox, Safari) not run
@@ -81,13 +81,13 @@ Update this file after every meaningful implementation change.
   - Checked in headless Chrome at widths 60 to 1280: no sideways scroll, and no vertical scroll at 1280x720. Below about 100px some long words split. Not checked: the real backend, Firefox, Safari, phones, screen readers
   - Nothing redirects to `/staff/access-denied` yet
 
-- Phase 0 Part 4a, backend email outbox (2026-12-03), merged (backend PR #24, branch `feature/email-outbox`); CI passed on `main`. Guide: `guides/01-phase-0-part-4a-guide.md`; audit: `reports/08-email-outbox-part-4a-audit.md`. `./mvnw clean verify` passed (160 tests):
+- Phase 0 Part 4a, backend email outbox (2026-12-03), merged (backend PR #24, branch `feature/email-outbox`); CI passed on `main`. Guide: `guides/03-phase-0-part-4a-guide.md`; audit: `reports/08-email-outbox-part-4a-audit.md`. `./mvnw clean verify` passed (160 tests):
   - Features queue an email through `EmailOutboxService` in their own transaction. A ShedLock job sends due emails every 30 seconds. Each try is counted before sending, and no transaction is open while sending. Settings are in `app.mail.*`; `app.scheduling.enabled` is off in tests
   - Audit findings M-1 to M-3, L-1 to L-3 and L-5 to L-9 are fixed. L-4 was fixed in Part 4b; L-10 is an open question below
   - `params` are emptied when an email is `SENT` or `FAILED`. `last_error` holds class names and the server's 3-digit code only. Staging and prod refuse to send without encryption (`starttls.required`)
   - Not checked: the guide's manual Mailpit steps, Brevo, Neon
 
-- Phase 0 Part 4b, backend passwords and first Super Admin (2026-12-05), merged (backend PR #25, branch `feature/auth-passwords`); CI passed on `main`. Guide: `guides/02-phase-0-part-4b-guide.md`. `./mvnw verify` passed (186 tests) on the branch:
+- Phase 0 Part 4b, backend passwords and first Super Admin (2026-12-05), merged (backend PR #25, branch `feature/auth-passwords`); CI passed on `main`. Guide: `guides/04-phase-0-part-4b-guide.md`. `./mvnw verify` passed (186 tests) on the branch:
   - `POST /api/v1/auth/forgot-password` and `POST /api/v1/auth/set-password`; error code `TOKEN_INVALID`; link lifetimes and forgot-password limits in `app.auth.*` (S08 values); links are built from `app.frontend-url`
   - The password rule (`validation/StaffPassword`: 8 to 64 characters, at most 72 bytes) covers set password and sign-in, which closes Part 3a audit L-3
   - The first Super Admin command (`SuperAdminSeed`) runs only when `app.seed.super-admin-email` is set. `SEED_SUPER_ADMIN_EMAIL` in `.env.example` is not read yet
