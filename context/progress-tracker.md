@@ -77,7 +77,7 @@ Update this file after every meaningful implementation change.
 
 - Auth pages from `design/auth/` (2026-12-03), frontend only, merged (frontend PR #17, branch `feature/auth-pages`): `/staff/login` (restyled), `/staff/forgot-password`, `/staff/set-password`, `/history`, `/staff/access-denied` and the 404 page. `pnpm lint`, `pnpm build` and `e2e/auth-pages.spec.ts` (4 tests, no backend needed) pass:
   - The mockups set the look. S04 and the owner decisions set the behavior, so "Keep me signed in", "Not used before", the invited email field and the booking reference field were left out. The sign-in page links to `/staff/forgot-password` (owner, 2026-12-03). One set-password page serves invitations and resets, with no strength meter, to match the Part 4 decisions. The invitation mockup's "you agree to the Terms" line was left out with that page
-  - Forgot password, set password and `/history` only check the input, then say the feature is not available yet. They call no endpoint and read no token
+  - Forgot password, set password and `/history` only check the input, then say the feature is not available yet. They call no endpoint and read no token (forgot and set password were wired in Part 4c)
   - Checked in headless Chrome at widths 60 to 1280: no sideways scroll, and no vertical scroll at 1280x720. Below about 100px some long words split. Not checked: the real backend, Firefox, Safari, phones, screen readers
   - Nothing redirects to `/staff/access-denied` yet
 
@@ -105,9 +105,15 @@ Update this file after every meaningful implementation change.
 
 - Domain model (2026-11-28): JPA entities and stored enums for every table except `shedlock`, checked against V1 by `ddl-auto: validate`, an enum-vs-CHECK test and save-and-reload tests (65 tests). Merged in PR #12 (base classes; auth, branches, admin, audit, notifications) and PR #15 (move to `models/entity` and `models/enums`; rooms, availability, `AssignedIdEntity`; reservations, payments, billing). Branch check-in and check-out times are now passed in on creation; the branches service must read the S08 defaults from configuration
 
+- Phase 0 Part 4c, frontend password pages (2026-12-06 to 2026-12-07), merged (frontend PRs #21 and #22, branch `feature/auth-passwords`). Guide: `guides/05-phase-0-part-4c-guide.md`. `pnpm lint` and `pnpm build` pass; `pnpm test:e2e` passes 57 of 57 against the local backend:
+  - Forgot password and set password call the Part 4b endpoints. The token is read from the URL fragment only at submit. Sign-in uses the same password rule as the backend (8 to 64 characters, at most 72 bytes; spaces count)
+  - A security audit found no Critical or High issue; its findings and the follow-ups are fixed. After a new password the page ends any open session, then loads `/staff/login`
+  - The session tests were stale since the staff pages (PR #18): "Log out" is now in the account menu
+  - Not checked: the guide's 16 manual checks against the real backend (reset email, link, expiry, limits, seed invitation TC-057-02, no token in the backend log)
+
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords (4a, 4b and the auth pages are merged; 4c is next, on frontend branch `feature/auth-passwords`), Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords (4a, 4b and 4c are merged; the 4c manual checks are still to run), Part 5 staging. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
