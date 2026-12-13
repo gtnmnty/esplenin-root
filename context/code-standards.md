@@ -28,7 +28,8 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05 to S13). Where this file 
 - Strict mode on. Avoid `any`; use explicit types
 - Validate forms with React Hook Form + Zod. Validate unknown external data before trusting it
 - Server components by default. Add `"use client"` only when browser interactivity needs it
-- Data fetching with TanStack Query. All backend calls go through `/api/*` (forwarded by Next.js)
+- Data fetching with TanStack Query. All backend calls from the browser go through `/api/*` (forwarded by Next.js)
+- Exception: server components read public, read-only data directly from the backend (`BACKEND_API_URL`). Anything that changes data, polls or uses cookies goes through `/api/*`
 - Every state-changing call sends the `__Host-XSRF-TOKEN` cookie value as the `X-XSRF-TOKEN` header (call `GET /api/v1/auth/csrf` first if the cookie is missing). Send only one session refresh at a time
 - Route guards live in `proxy.ts` (not `middleware.ts`). They are a convenience; the API enforces access
 - Translate every user-facing string with next-intl. Currency comes from the branch, language from the visitor

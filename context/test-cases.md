@@ -47,7 +47,7 @@ Scope items: 1, 2, 3, 4, 5, 17
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-001-01 | 1 | Room types page shows photos, amenities, capacity and price per night | Integration | Should | NOT WRITTEN |  |
 | TC-002-01 | 2 | Branch dropdown lists active branches only; a closed branch is not selectable | Integration | Should | NOT WRITTEN |  |
-| TC-003-01 | 3 | Search returns only room types that are free on every night for the dates and guest count | Integration | Must | NOT WRITTEN |  |
+| TC-003-01 | 3 | Search offers only room types that are free on every night for the dates and guest count; a sold-out type is returned with 0 rooms left | Integration | Must | NOT WRITTEN | S04 shows sold-out types greyed out |
 | TC-003-02 | 3 | Check-out on or before check-in is rejected | Unit | Must | NOT WRITTEN |  |
 | TC-003-03 | 3 | A stay of 14 nights is accepted and 15 nights is refused | Unit | Must | NOT WRITTEN | Max stay default |
 | TC-003-04 | 3 | Check-in 5 days ahead is accepted and 6 days ahead is refused | Unit | Must | NOT WRITTEN | Uses branch timezone and controllable clock |
