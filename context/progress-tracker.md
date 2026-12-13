@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation under way. Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13); Phase 1 Guest booking is next. Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
-- Finish Phase 0 (Foundation): sign-in, roles and branch rules (Part 3), first Super Admin and passwords (Part 4), staging (Part 5). Done so far: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Start Phase 1 (Guest booking). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -113,7 +113,7 @@ Update this file after every meaningful implementation change.
 
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is next. Then Phase 1 Guest booking: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
 
 ## Open Questions
 
@@ -122,8 +122,8 @@ Update this file after every meaningful implementation change.
   - L-10, for Part 5: check that Brevo click tracking is off, so the token is not stored in a tracking link
 - Oracle Always Free may reclaim an idle server. Check CPU, network and memory after one week
 - Frontend page security, left open on purpose (audit `reports/06-frontend-base-security-audit.md`, 2026-12-02):
-  - L-1: HSTS and a script policy (CSP) on pages. Check HSTS on staging (Part 5) and add it if Vercel does not. Design a nonce-based CSP in `proxy.ts` before the Phase 1 guest and payment pages go live (needs dynamic rendering; Stripe must be allowed; there is one `proxy.ts`, shared with the 3c route guard)
-  - L-3: pin the GitHub Actions in `frontend/.github/workflows/ci.yml` to full commit IDs before secrets or the self-hosted runner arrive. Dependabot keeps pinned IDs updated
+  - L-1: HSTS and a script policy (CSP) on pages. Check HSTS on staging (Part 5) and add it if Vercel does not. The CSP is not part of Part 5 (owner, 2026-12-08): design it before the Phase 1 guest and payment pages go live. A nonce-based CSP needs dynamic rendering, and the Next 16 docs say partial prerendering (`cacheComponents: true`) cannot use nonces, so choose between nonces without the static shell and the experimental SRI hashes then. Stripe must be allowed; there is one `proxy.ts`, shared with the 3c route guard
+  - L-3: pin the GitHub Actions to full commit IDs in both repos (owner, 2026-12-08: backend too), in Part 5b before the self-hosted runner arrives. Dependabot keeps pinned IDs updated
 - Design pages (`feature/design-pages`, 2026-12-05):
   - In a production build, unknown ids on `/rooms/[id]`, `/legal/[doc]`, `/history/[token]`, `/book`, `/book/payment`, `/booking/[id]/confirmed` and `/manage/[token]` show the 404 page with `noindex`, but answer HTTP 200 (the partial prerender shell is sent first). Dev answers 404. Revisit when these pages read real data
   - Docs sync needed (S02, S04, S08) for the owner decisions of 2026-12-05 below: branch closure emails guests, staff Reactivate, payment cap, legal version rule, revenue per currency
@@ -193,6 +193,15 @@ Update this file after every meaningful implementation change.
   - Forgot password is its own page, `/staff/forgot-password`, linked from `/staff/login` (owner, 2026-12-03; first decided as a state inside `/staff/login`). The only strength hint is the 8 to 64 character rule
   - At submit, an invitation needs a `PENDING` account and a reset needs an `ACTIVE` one; otherwise `TOKEN_INVALID`
   - After a password is set, the page ends any session already open in that browser, then loads `/staff/login` (owner, 2026-12-06, after the Part 4c audit). Reason: on a shared PC, `/staff/login` would otherwise send the new person to the signed-in person's dashboard. Still no automatic sign-in
+- Phase 0 Part 5 decisions (owner, 2026-12-08, from `/architect`). Split: 5a server and edge (backend image, Oracle server, NGINX and TLS, staging Compose and env file, Brevo), 5b CI/CD (self-hosted runner, deploy to staging on merge to `main`, pinned actions in both repos), 5c frontend on staging (`/api/*` forwarding with the client IP header and secret, HSTS check). Build 5a first:
+  - The nonce-based CSP is not part of Part 5; it is designed before the Phase 1 guest pages go live (see Open Questions, L-1)
+  - Staging frontend address: the stable Vercel alias of the `main` branch (`<project>-git-main-<scope>.vercel.app`) goes in `APP_FRONTEND_URL` and `APP_CORS_ALLOWED_ORIGINS`. Previews of other branches get 403 on POST against staging, which is accepted. Vercel Deployment Protection must be off for it, or bypassed, for the smoke test
+  - Vercel production branch is `release`, set when the Vercel project is created (no Vercel project exists yet). `main` deploys as a preview, which is staging. At each release tag, move `release` to the tag (`git push origin <tag>^{commit}:release`). Reason: matches S12 (production on a release tag) and the backend-first order
+  - The backend keeps `app.client-ip.shared-secret` although NGINX checks the secret and no backend code reads it yet
+  - GitHub Actions are pinned to full commit IDs in both repos
+  - Request ID: the 2026-11-30 decision stays (the API always makes a new UUID and ignores an incoming `X-Request-Id`). NGINX logs its own `$request_id` and the API's ID (`$upstream_http_x_request_id`) on the same access-log line, so the two can be joined. No backend change
+  - The backend image is built from a Dockerfile in `hotel-reservation/` (Oracle is ARM, so build it on the server's runner)
+- Phase 0 Part 5 deferred (owner, 2026-12-13), because the Oracle Cloud account cannot be set up yet. Render is not used as a stand-in. Phase 1 is built locally meanwhile, with Stripe webhooks forwarded by the Stripe CLI. This replaces "staging is set up in Phase 0 after Parts 1 to 4" (2026-11-26). Part 5 must be done before Phase 1 counts as finished and before any real guest uses the system. The Part 5 decisions above still apply
 
 ## Session Notes
 
