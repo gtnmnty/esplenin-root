@@ -28,7 +28,7 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05, S06, S07, S08, S09, S12)
 
 ## System Boundaries
 
-Request path: Browser → Vercel (Next.js) → `/api/*` forwarded with real client IP header + shared secret → NGINX → Spring Boot API → Neon, Redis, Stripe, Cloudinary, SMTP. Stripe webhooks go Stripe → NGINX → API.
+Request path: Browser → Vercel (Next.js) → `/api/*` forwarded with real client IP header + shared secret → NGINX → Spring Boot API → Neon, Redis, Stripe, Cloudinary, SMTP. Stripe webhooks go Stripe → NGINX → API. Public, read-only data for the guest pages (Phase 1a on) is read by the Next.js server directly from the API, without the browser.
 
 Backend, one package per feature area (controller → service → repository):
 - `auth` — sign-in, refresh, invitations, password reset, guest tokens

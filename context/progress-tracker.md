@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13); Phase 1 Guest booking is next. Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13); Phase 1 Guest booking is next, starting with 1a Search and price (spec ratified 2026-12-13). Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
-- Start Phase 1 (Guest booking). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Build Phase 1a, Search and price, from `docs/specs/01-search-and-price.md`. Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -113,10 +113,17 @@ Update this file after every meaningful implementation change.
 
 ## Next Up
 
-- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally: branches, rooms, availability, price quote, booking form, checkout intent, card payment, webhook, confirmation, manage booking, cancellation, automatic refunds
+- Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
+  - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`
+  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents
+  - 1c Card payment (Scope 8, refund email of 11)
+  - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
+  - 1e Booking history (Scope 13)
 
 ## Open Questions
 
+- Legal text, needed before Phase 1b: the owner reviews `docs/legal-text-draft.md` (`terms.other`, `privacy.collect`, `privacy.retention`) and fills in the parts in brackets
+- S14 in the project documentation still has the old phase lines (the file was locked on 2026-12-13). Phase 1 must add pay after checkout (Scope 9), booking history (13) and paying the balance online (15). Phase 5 must add reviews (18)
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
 - Email outbox (audit `reports/08-email-outbox-part-4a-audit.md`, 2026-12-03):
   - L-10, for Part 5: check that Brevo click tracking is off, so the token is not stored in a tracking link
@@ -202,6 +209,14 @@ Update this file after every meaningful implementation change.
   - Request ID: the 2026-11-30 decision stays (the API always makes a new UUID and ignores an incoming `X-Request-Id`). NGINX logs its own `$request_id` and the API's ID (`$upstream_http_x_request_id`) on the same access-log line, so the two can be joined. No backend change
   - The backend image is built from a Dockerfile in `hotel-reservation/` (Oracle is ARM, so build it on the server's runner)
 - Phase 0 Part 5 deferred (owner, 2026-12-13), because the Oracle Cloud account cannot be set up yet. Render is not used as a stand-in. Phase 1 is built locally meanwhile, with Stripe webhooks forwarded by the Stripe CLI. This replaces "staging is set up in Phase 0 after Parts 1 to 4" (2026-11-26). Part 5 must be done before Phase 1 counts as finished and before any real guest uses the system. The Part 5 decisions above still apply
+- Phase 1 decisions (owner, 2026-12-13, from `/architect`):
+  - Phase 1 also covers Scope 9, 13 and 15, which S14 gave no phase. It is built in five parts, 1a to 1e (see Next Up). Pay after checkout comes before card payment, so the room claim is proven before Stripe is added
+  - Reviews (Scope 18) are built in Phase 5. Until then the guest pages show no ratings or reviews
+  - Demo branches, rooms and taxes come from a separate Flyway seed for dev and staging only. Production starts empty, because legal versions and branches with reservations can never be removed
+  - Guests are one number, and everyone counts as an adult (`children = 0`), because the docs define no child age. So `exempt_children` has no effect on online bookings
+  - The Next.js server reads public data directly from the backend, uncached for now. Everything else stays on `/api/*` (`code-standards.md`)
+  - Search returns sold-out room types too, greyed out on the page (S04)
+  - The page script policy (CSP, Open Questions L-1) is designed in 1c, because Stripe must be allowed
 
 ## Session Notes
 
