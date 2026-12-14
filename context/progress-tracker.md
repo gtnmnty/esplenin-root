@@ -228,6 +228,8 @@ Update this file after every meaningful implementation change.
   - Search returns sold-out room types too, greyed out on the page (S04)
   - The page script policy (CSP, Open Questions L-1) is designed in 1c, because Stripe must be allowed
   - If a night has more bookings than rooms, the inventory job lowers `total_rooms` to `booked_rooms` and logs an error (owner, 2026-12-14). Keeping the old value, as Spec 01 first said, would leave rooms on sale that do not exist
+  - A price quote for sold-out dates answers 200 with the full price and `available` false (owner, 2026-12-14). Sold out is a valid answer to a question; 409 is kept for a booking that loses the last room (1b)
+  - Refused stays use one stable code each, all 400 (owner, 2026-12-14): `STAY_DATES_INVALID`, `CHECK_IN_PAST`, `CHECK_IN_TOO_FAR`, `STAY_TOO_LONG`, `TOO_MANY_GUESTS`. The guest needs a different fix for each, and 1b reuses them
 
 ## Session Notes
 
