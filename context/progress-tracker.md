@@ -118,7 +118,7 @@ Update this file after every meaningful implementation change.
   - `/review`: no Critical or High finding. Leftovers and the separate count service are fixed; closed buildings is an open question below
   - Not checked: two app instances at once (TC-034-06), the 24 hour repeat, a lock left by a killed app, Neon
 
-- Phase 1a Part 3, search and quote (2026-12-14), built on backend branch `feature/3-search-and-quote`, not merged yet. Spec: `docs/specs/01-search-and-price.md` (AC-3 to AC-12 on the API side, AC-15, AC-24 to AC-29):
+- Phase 1a Part 3, search and quote (2026-12-14), merged (backend PR #32, branch `feature/3-search-and-quote`). Spec: `docs/specs/01-search-and-price.md` (AC-3 to AC-12 on the API side, AC-15, AC-24 to AC-29):
   - `GET /api/v1/availability` returns each matching room type with its availability and stay total. `GET /api/v1/room-types/{id}/quote` returns the full price breakdown. Both are public and use one price calculator
   - New setting `app.availability.few-rooms-left` (3)
   - `./mvnw verify` passed (273 tests)
