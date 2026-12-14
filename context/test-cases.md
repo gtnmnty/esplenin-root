@@ -58,7 +58,7 @@ Scope items: 1, 2, 3, 4, 5, 17
 | TC-005-03 | 5 | A price or total sent by the browser is ignored; the server recalculates | Integration | Must | PASSING | `AvailabilityTests` (AC-11) |
 | TC-005-04 | 5 | 'Today' and all cutoffs use the branch timezone, not the server timezone | Integration | Must | PASSING | `AvailabilityTests` (AC-7): search and quote; later cutoffs get their own cases |
 | TC-017-01 | 17 | Language switch changes all visible text in English, French, Japanese and Chinese | E2E | Should | NOT WRITTEN |  |
-| TC-017-02 | 17 | Prices show in the branch currency with no conversion | Integration | Must | NOT WRITTEN | Partly: API checked by `RoomCatalogTests`; the page still uses sample data |
+| TC-017-02 | 17 | Prices show in the branch currency with no conversion | Integration | Must | NOT WRITTEN | Partly: API checked by `RoomCatalogTests` and `AvailabilityTests` (search and quote); the page still uses sample data |
 | TC-001-02 | 1 | An inactive or unknown room type, or one of a closed branch, returns 404 and is left out of search | Integration | Must | PASSING | `RoomCatalogTests` |
 | TC-001-03 | 1 | The public catalog can be read signed out and by every staff role, and accepts no writes | Integration | Must | PASSING | `RoomCatalogTests` |
 | TC-001-04 | 1 | The room type list is paged within limits, in a stable order; bad values are refused with 400 | Integration | Should | PASSING | `RoomCatalogTests` |
@@ -76,9 +76,10 @@ Scope items: 1, 2, 3, 4, 5, 17
 | TC-003-15 | 3 | A search in an unknown or closed branch, and a quote for an unknown, inactive or closed-branch room type, return 404 | Integration | Must | PASSING | `AvailabilityTests` (AC-29) |
 | TC-003-16 | 3 | A sold-out quote returns 200 with the full price and not available; search and quote agree on the total | Integration | Must | PASSING | `AvailabilityTests` (AC-24, AC-25) |
 | TC-003-17 | 3 | Search and quote can be read signed out and by every staff role, accept no writes and never return the Supervisor refund limit | Integration | Must | PASSING | `AvailabilityTests` (AC-15) |
-| TC-005-05 | 5 | A nightly tax that changes mid-stay is charged per rule for its own nights; percentage and per-stay taxes follow the check-in date | Unit | Must | PASSING | `PriceCalculatorTests` (AC-27) |
+| TC-005-05 | 5 | A nightly tax that changes mid-stay is charged per rule for its own nights; percentage and per-stay taxes follow the check-in date | Unit | Must | PASSING | `PriceCalculatorTests`, `AvailabilityTests` (AC-27) |
 | TC-005-06 | 5 | A down payment is quoted only when the branch offers one, as a share of the total with taxes | Integration | Must | PASSING | `AvailabilityTests`, `PriceCalculatorTests` (AC-12) |
 | TC-005-07 | 5 | Switched-off, expired, extras-only and other branches' taxes never affect a price; tax lines keep their order | Integration | Must | PASSING | `AvailabilityTests` (AC-28) |
+| TC-005-08 | 5 | Each tax is calculated on the room subtotal only, never on top of another tax | Unit | Must | PASSING | `PriceCalculatorTests` |
 
 ## Guest: Booking and Payment
 
@@ -376,7 +377,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
-| Guest: Search and Price | 34 | 5 | 0 | 29 | 0 |
+| Guest: Search and Price | 35 | 5 | 0 | 30 | 0 |
 | Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
@@ -389,6 +390,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **242** | **180** | **2** | **60** | **0** |
+| **All** | **243** | **180** | **2** | **61** | **0** |
 
-Last updated: 2026-12-14 (Phase 1a Part 3: search and quote; TC-003-13 to 17 and TC-005-05 to 07 added)
+Last updated: 2026-12-14 (Phase 1a Part 3 test pass: TC-005-08 added and passing)
