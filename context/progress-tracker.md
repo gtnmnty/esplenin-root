@@ -111,6 +111,13 @@ Update this file after every meaningful implementation change.
   - The session tests were stale since the staff pages (PR #18): "Log out" is now in the account menu
   - The guide's 16 manual checks against the local backend passed (owner, 2026-12-07): reset email, link, expiry, limits, seed invitation (TC-057-02), no token in the backend log. Not checked: staging, Brevo
 
+- Phase 1a Part 2, inventory service and daily job (2026-12-14), merged (backend PR #31, branch `feature/3-inventory-job`). Spec: `docs/specs/01-search-and-price.md` (AC-13, AC-14, AC-19 to AC-23):
+  - A job at app start and every 24 hours keeps one `room_type_inventory` row per active room type and night of the booking window, and recounts `total_rooms`. It never changes `booked_rooms`
+  - Repositories moved to `<feature>/repositories/` (owner, 2026-12-14). They are `public` for that reason, and `RepositoryAccessTests` fails the build if another feature imports one
+  - `./mvnw verify` passed (228 tests); TC-003-06 to 12 passing. Checked by hand against the local database before the review fixes: 243 rows, and a retired room lowered and then restored the count
+  - `/review`: no Critical or High finding. Leftovers and the separate count service are fixed; closed buildings is an open question below
+  - Not checked: two app instances at once (TC-034-06), the 24 hour repeat, a lock left by a killed app, Neon
+
 ## Next Up
 
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
@@ -123,6 +130,7 @@ Update this file after every meaningful implementation change.
 ## Open Questions
 
 - Inactive themes (found building Phase 1a, 2026-12-13): no document says whether room types of a deactivated theme are still shown. For now the theme list hides the theme, but the room type search and details still return its rooms. Decide before theme management (Scope 58).
+- Closed buildings (review of Phase 1a Part 2, 2026-12-14): the inventory job counts every active room, even in an `INACTIVE` or `UNDER_RENOVATION` building. Schema section 7 does the same, and no document says whether such rooms can be sold. Decide before building management (Scope 47).
 - Room blocks far ahead (found planning Phase 1a Part 2, 2026-12-14): schema section 7 refuses a block if any of its nights has no inventory row. Read literally, a room cannot be blocked past the booking window (26 nights ahead with the defaults). Decide before room blocks are built (Scope 42).
 - Legal text, needed before Phase 1b: the owner reviews `docs/legal-text-draft.md` (`terms.other`, `privacy.collect`, `privacy.retention`) and fills in the parts in brackets
 - S14 in the project documentation still has the old phase lines (the file was locked on 2026-12-13). Phase 1 must add pay after checkout (Scope 9), booking history (13) and paying the balance online (15). Phase 5 must add reviews (18)
