@@ -122,6 +122,7 @@ Update this file after every meaningful implementation change.
 
 ## Open Questions
 
+- Inactive themes (found building Phase 1a, 2026-12-13): no document says whether room types of a deactivated theme are still shown. For now the theme list hides the theme, but the room type search and details still return its rooms. Decide before theme management (Scope 58).
 - Legal text, needed before Phase 1b: the owner reviews `docs/legal-text-draft.md` (`terms.other`, `privacy.collect`, `privacy.retention`) and fills in the parts in brackets
 - S14 in the project documentation still has the old phase lines (the file was locked on 2026-12-13). Phase 1 must add pay after checkout (Scope 9), booking history (13) and paying the balance online (15). Phase 5 must add reviews (18)
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
