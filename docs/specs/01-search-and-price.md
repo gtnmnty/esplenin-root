@@ -2,7 +2,7 @@
 
 Status: Ratified
 Scope items: 1, 2, 3, 4, 5, 17 (branch currency only)
-Date: 2026-12-13
+Date: 2026-12-13 (Part 2, inventory service and daily job, added 2026-12-14)
 
 ## What we are building
 
@@ -15,6 +15,11 @@ This is the first of five Phase 1 parts: 1a search and price, 1b booking without
 - **Branches, rooms**: public, read-only endpoints over seeded data. The management screens come in Phases 3 and 4.
 - **Guests**: the total number of people, checked against `room_types.max_guests`.
 - **Price quote**: the price shown during search is informational. It is frozen only on the checkout intent (1b).
+- **Booking window**: today + advance days + maximum stay + 7 spare nights.
+- **Total rooms** (for a night): active rooms of the type in every building of the branch, minus rooms blocked that night. Cleaning does not lower it.
+- **Blocked**: an unreleased `room_blocks` row covers the night. Its end date is not blocked.
+- **Today**: the date in the branch timezone, from the injected `Clock`.
+- **Correct a night**: recount `total_rooms` for a night that already has a row. `booked_rooms` is never changed by the job.
 
 ## Decisions made
 
@@ -24,6 +29,13 @@ This is the first of five Phase 1 parts: 1a search and price, 1b booking without
 - **Sold-out types**: the search returns them with `roomsLeft` 0, and the page greys them out (S04). TC-003-01 was reworded to match.
 - **Legal documents**: moved to 1b, where guests accept them.
 - **Reviews**: Scope 18 is built in Phase 5. Until then no review data is returned or shown.
+
+Part 2, inventory service and daily job (2026-12-14):
+
+- **More bookings than rooms**: the job lowers `total_rooms` to `booked_rooms` and logs an error. Reason: keeping the old value, as first written in AC-14, would leave rooms on sale that do not exist. The night now shows as sold out.
+- **Who counts rooms**: the `rooms` package counts them and `availability` calls its service, because other packages reach a table only through its owner's service. The single SQL statement in schema section 7 is therefore split in two.
+- **Lock first, then count**: the job locks the existing nights in date order, then counts rooms in a new statement. Otherwise it could undo a room block saved at the same moment.
+- **One transaction per branch**: if one branch fails, the error is logged and the others still run.
 
 ## Where every value comes from
 
@@ -38,7 +50,9 @@ This is the first of five Phase 1 parts: 1a search and price, 1b booking without
 | Rooms left | Lowest `total_rooms - booked_rooms` over the nights of the stay | Decided |
 | "Show rooms left at 3 or fewer" | S04, stored in backend configuration | Decided |
 | Total rooms per night | Active rooms minus blocked rooms, set by the inventory job | Decided |
-| Extra inventory nights (7) | Schema section 7, stored in backend configuration | Decided |
+| Extra inventory nights (7) | Schema section 7, stored in backend configuration (`app.availability.extra-inventory-nights`) | Decided |
+| Inventory job interval (24 hours) | Schema section 7 ("Daily"), stored in backend configuration (`app.availability.maintenance-interval`) | Decided |
+| Booked rooms | 0 on a new row, never changed by the inventory job | Decided |
 | Taxes | `tax_rules` that are active, apply to room nights and cover the stay dates | Decided |
 | Subtotal, tax lines, total, down payment | Calculated on the server, rounded half up per tax line | Decided |
 | "Today" | Injected `Clock` in the branch timezone | Decided |
@@ -59,16 +73,23 @@ This is the first of five Phase 1 parts: 1a search and price, 1b booking without
 - **AC-11**: A price or total sent in a request has no effect on the quote.
 - **AC-12**: The quote shows a down payment only when the branch offers one, calculated on the total including taxes.
 - **AC-13**: The inventory job fills every night from today (branch timezone) to today + advance days + maximum stay + 7. Running it twice changes nothing.
-- **AC-14**: The job corrects `total_rooms` after a room is retired or blocked, but never below `booked_rooms`. In that case it keeps the old value and logs an error.
+- **AC-14**: The job corrects `total_rooms` after a room is added, retired, blocked or released. If bookings exceed the real count, it sets `total_rooms` to `booked_rooms` and logs an error with the room type, the night and both counts.
 - **AC-15**: These endpoints work signed out and for every staff role. They accept only GET, and never return the Supervisor refund limit.
 - **AC-16**: The seed loads in dev and staging, is safe to re-run, and does not load in production or tests.
 - **AC-17**: The homepage, `/rooms` and `/rooms/[roomTypeId]` show API data. Empty results, sold out, not found and backend down each have their own state.
 - **AC-18**: `pnpm build` passes with no backend running.
+- **AC-19**: A room block lowers only its own nights: the start date counts, the end date does not, and a released block has no effect.
+- **AC-20**: At one instant when Manila and Kyoto are on different dates, each branch's rows start on its own date. A branch override of advance days or maximum stay changes the last night.
+- **AC-21**: Closed branches and inactive room types get no new rows. An active type with no rooms gets rows with 0. Past nights and `booked_rooms` never change.
+- **AC-22**: A room block or booking saved while the job runs is not lost.
+- **AC-23**: The job runs at app start under a ShedLock lock. A failure in one branch does not stop the others.
 
 ## Assumptions
 
 - Same-day check-in can be booked until midnight, branch time.
-- The inventory job runs daily and at app start, so a fresh database is searchable at once.
+- The inventory job runs at app start, so a fresh database is searchable at once, and then every 24 hours. It has no fixed hour, because the spare nights make the hour unimportant.
+- If the app is killed during a run, the lock stays for up to 2 minutes. A restart inside that time skips the first run and waits 24 hours. This matters only on an empty database, and another restart fixes it.
+- An oversold night logs an error on every run until staff fix it. There is no in-app alert yet, because notifications are not built.
 - Room type lists are paged. Branches, themes and search results are not, because the page shows them all.
 - The homepage category cards use the first branch by name. Its review section is hidden until Phase 5.
 - The API returns default-language text only. Translations come in Phase 5.
@@ -78,7 +99,7 @@ This is the first of five Phase 1 parts: 1a search and price, 1b booking without
 
 ## Open decisions
 
-None for 1a. The legal text is needed before 1b: see `docs/legal-text-draft.md`.
+None for 1a. The legal text is needed before 1b: see `docs/legal-text-draft.md`. One question for Scope 42, room blocks beyond the booking window, is in `context/progress-tracker.md`.
 
 ## How to build it
 
@@ -92,3 +113,12 @@ Branch `feature/3-room-search` in both repos. Merge the backend first.
 6. Backend: open the public GET routes, then test access and error codes
 7. Frontend: server-side API helper, then `/rooms`, room details and the homepage
 8. Frontend: error states, sample ids and E2E tests
+
+Step 4 in detail (Part 2), backend only, branch `feature/3-inventory-job`:
+
+1. Add the two settings to `application.yaml` and `AppProperties`
+2. `rooms`: a small service that returns the room count per active type and night. Keep it separate from `RoomTypeService`, so the later block service can call inventory without a circular dependency
+3. `availability`: a repository that locks nights, inserts missing ones and corrects totals
+4. `availability`: `InventoryService`, which maintains one branch in one transaction
+5. `availability`: the scheduled job, which loops over active branches
+6. Tests for AC-13, AC-14 and AC-19 to AC-23, then `./mvnw verify`
