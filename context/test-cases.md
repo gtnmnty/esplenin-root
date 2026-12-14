@@ -47,16 +47,16 @@ Scope items: 1, 2, 3, 4, 5, 17
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-001-01 | 1 | Room types page shows photos, amenities, capacity and price per night | Integration | Should | NOT WRITTEN | Partly: API checked by `RoomCatalogTests`; the page still uses sample data |
 | TC-002-01 | 2 | Branch dropdown lists active branches only; a closed branch is not selectable | Integration | Should | NOT WRITTEN | Partly: API checked by `RoomCatalogTests`; the dropdown still uses sample data |
-| TC-003-01 | 3 | Search offers only room types that are free on every night for the dates and guest count; a sold-out type is returned with 0 rooms left | Integration | Must | NOT WRITTEN | S04 shows sold-out types greyed out |
-| TC-003-02 | 3 | Check-out on or before check-in is rejected | Unit | Must | NOT WRITTEN |  |
-| TC-003-03 | 3 | A stay of 14 nights is accepted and 15 nights is refused | Unit | Must | NOT WRITTEN | Max stay default |
-| TC-003-04 | 3 | Check-in 5 days ahead is accepted and 6 days ahead is refused | Unit | Must | NOT WRITTEN | Uses branch timezone and controllable clock |
-| TC-003-05 | 3 | Guest count above the room type capacity is refused | Unit | Should | NOT WRITTEN | Partly: search drops types that are too small (`RoomCatalogTests`); the quote refusal is not built |
-| TC-004-01 | 4 | Theme is Standard by default; choosing another theme filters the results | Integration | Should | NOT WRITTEN | Partly: API filter checked by `RoomCatalogTests`; the Standard default is in the page, not wired |
-| TC-005-01 | 5 | Price breakdown equals nightly rate x nights plus taxes, matching the server calculation exactly | Unit | Must | NOT WRITTEN | Minor units |
-| TC-005-02 | 5 | Percentage and fixed taxes, included and added, give the correct total | Unit | Must | NOT WRITTEN |  |
-| TC-005-03 | 5 | A price or total sent by the browser is ignored; the server recalculates | Integration | Must | NOT WRITTEN |  |
-| TC-005-04 | 5 | 'Today' and all cutoffs use the branch timezone, not the server timezone | Unit | Must | NOT WRITTEN |  |
+| TC-003-01 | 3 | Search offers only room types that are free on every night for the dates and guest count; a sold-out type is returned with 0 rooms left | Integration | Must | PASSING | `AvailabilityTests` (Spec 01 AC-3) |
+| TC-003-02 | 3 | Check-out on or before check-in is rejected | Integration | Must | PASSING | `AvailabilityTests` (AC-5) |
+| TC-003-03 | 3 | A stay of 14 nights is accepted and 15 nights is refused | Integration | Must | PASSING | `AvailabilityTests` (AC-6); max stay default |
+| TC-003-04 | 3 | Check-in 5 days ahead is accepted and 6 days ahead is refused | Integration | Must | PASSING | `AvailabilityTests` (AC-6); also covers the past and a branch override |
+| TC-003-05 | 3 | Guest count above the room type capacity is refused | Integration | Should | PASSING | `AvailabilityTests` (AC-8): refused in a quote, left out of search |
+| TC-004-01 | 4 | Theme is Standard by default; choosing another theme filters the results | Integration | Should | NOT WRITTEN | Partly: API filter checked by `RoomCatalogTests` and `AvailabilityTests`; the Standard default is in the page, not wired |
+| TC-005-01 | 5 | Price breakdown equals nightly rate x nights plus taxes, matching the server calculation exactly | Unit | Must | PASSING | `PriceCalculatorTests` (AC-10) |
+| TC-005-02 | 5 | Percentage and fixed taxes, included and added, give the correct total | Unit | Must | PASSING | `PriceCalculatorTests` (AC-10): all four methods in PHP and JPY |
+| TC-005-03 | 5 | A price or total sent by the browser is ignored; the server recalculates | Integration | Must | PASSING | `AvailabilityTests` (AC-11) |
+| TC-005-04 | 5 | 'Today' and all cutoffs use the branch timezone, not the server timezone | Integration | Must | PASSING | `AvailabilityTests` (AC-7): search and quote; later cutoffs get their own cases |
 | TC-017-01 | 17 | Language switch changes all visible text in English, French, Japanese and Chinese | E2E | Should | NOT WRITTEN |  |
 | TC-017-02 | 17 | Prices show in the branch currency with no conversion | Integration | Must | NOT WRITTEN | Partly: API checked by `RoomCatalogTests`; the page still uses sample data |
 | TC-001-02 | 1 | An inactive or unknown room type, or one of a closed branch, returns 404 and is left out of search | Integration | Must | PASSING | `RoomCatalogTests` |
@@ -71,6 +71,14 @@ Scope items: 1, 2, 3, 4, 5, 17
 | TC-003-10 | 3 | Closed branches and inactive room types get no new rows, a type with no rooms gets 0, and past nights are left as they were | Integration | Should | PASSING | `InventoryTests` (AC-21) |
 | TC-003-11 | 3 | A booking or room block saved while the job runs is not lost | Concurrency | Must | PASSING | `InventoryTests` (AC-22) |
 | TC-003-12 | 3 | The job runs at app start under a lock, and a failure in one branch does not stop the others | Integration | Should | PASSING | `InventoryJobTests`, `InventoryJobFailureTests` (AC-23) |
+| TC-003-13 | 3 | The exact number of rooms left is returned only at 3 or fewer; above that the API says only that rooms are available | Integration | Must | PASSING | `AvailabilityTests` (AC-4) |
+| TC-003-14 | 3 | Each refused stay has its own error code and only the first problem is returned; missing or badly written input is refused with 400 | Integration | Must | PASSING | `AvailabilityTests` (AC-26) |
+| TC-003-15 | 3 | A search in an unknown or closed branch, and a quote for an unknown, inactive or closed-branch room type, return 404 | Integration | Must | PASSING | `AvailabilityTests` (AC-29) |
+| TC-003-16 | 3 | A sold-out quote returns 200 with the full price and not available; search and quote agree on the total | Integration | Must | PASSING | `AvailabilityTests` (AC-24, AC-25) |
+| TC-003-17 | 3 | Search and quote can be read signed out and by every staff role, accept no writes and never return the Supervisor refund limit | Integration | Must | PASSING | `AvailabilityTests` (AC-15) |
+| TC-005-05 | 5 | A nightly tax that changes mid-stay is charged per rule for its own nights; percentage and per-stay taxes follow the check-in date | Unit | Must | PASSING | `PriceCalculatorTests` (AC-27) |
+| TC-005-06 | 5 | A down payment is quoted only when the branch offers one, as a share of the total with taxes | Integration | Must | PASSING | `AvailabilityTests`, `PriceCalculatorTests` (AC-12) |
+| TC-005-07 | 5 | Switched-off, expired, extras-only and other branches' taxes never affect a price; tax lines keep their order | Integration | Must | PASSING | `AvailabilityTests` (AC-28) |
 
 ## Guest: Booking and Payment
 
@@ -368,7 +376,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
-| Guest: Search and Price | 26 | 14 | 0 | 12 | 0 |
+| Guest: Search and Price | 34 | 5 | 0 | 29 | 0 |
 | Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
@@ -381,6 +389,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **234** | **189** | **2** | **43** | **0** |
+| **All** | **242** | **180** | **2** | **60** | **0** |
 
-Last updated: 2026-12-14 (Phase 1a Part 2: TC-003-06 to 12 added and passing)
+Last updated: 2026-12-14 (Phase 1a Part 3: search and quote; TC-003-13 to 17 and TC-005-05 to 07 added)

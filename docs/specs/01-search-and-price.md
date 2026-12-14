@@ -2,7 +2,7 @@
 
 Status: Ratified
 Scope items: 1, 2, 3, 4, 5, 17 (branch currency only)
-Date: 2026-12-13 (Part 2, inventory service and daily job, added 2026-12-14)
+Date: 2026-12-13 (Part 2, inventory service and daily job, and Part 3, search and quote, added 2026-12-14)
 
 ## What we are building
 
@@ -19,6 +19,10 @@ This is the first of five Phase 1 parts: 1a search and price, 1b booking without
 - **Total rooms** (for a night): active rooms of the type in every building of the branch, minus rooms blocked that night. Cleaning does not lower it.
 - **Blocked**: an unreleased `room_blocks` row covers the night. Its end date is not blocked.
 - **Today**: the date in the branch timezone, from the injected `Clock`.
+- **Search**: one branch, dates, a guest count and an optional theme. It returns every active room type that sleeps the guests, sold-out ones included. It is separate from the catalog (`GET /room-types`), which knows no dates.
+- **Quote**: the full price breakdown for one room type and one stay. It saves nothing and holds no room.
+- **Total**: nightly price x nights, plus added taxes. Taxes already inside the price are listed but not added.
+- **Tax dates** (schema section 7): percentage and per-stay taxes use the rule valid on the check-in date. Per-night taxes use the rule valid on each night.
 - **Correct a night**: recount `total_rooms` for a night that already has a row. `booked_rooms` is never changed by the job.
 
 ## Decisions made
@@ -37,6 +41,20 @@ Part 2, inventory service and daily job (2026-12-14):
 - **Lock first, then count**: the job locks the existing nights in date order, then counts rooms in a new statement. Otherwise it could undo a room block saved at the same moment.
 - **One transaction per branch**: if one branch fails, the error is logged and the others still run.
 
+Part 3, search and quote (2026-12-14):
+
+- **One search call**: `GET /api/v1/availability` returns the full catalog room type, the availability and the stay total for each result, but no tax lines. Reason: the results page needs one request, and the catalog is paged while the search is not.
+- **Sold-out quote**: `GET /api/v1/room-types/{id}/quote` answers 200 with the full price and `available` false. Reason: sold out is a valid answer, and the room page shows the price next to the "sold out" message. 409 is kept for booking in 1b.
+- **Error codes**: each refused stay has its own code, all with status 400, because the guest needs a different fix for each. They are checked in this order and only the first problem is returned:
+
+| Code | When | Search | Quote |
+| --- | --- | --- | --- |
+| `STAY_DATES_INVALID` | Check-out is on or before check-in | Yes | Yes |
+| `CHECK_IN_PAST` | Check-in is before today in the branch timezone | Yes | Yes |
+| `CHECK_IN_TOO_FAR` | Check-in is later than today + advance days | Yes | Yes |
+| `STAY_TOO_LONG` | More nights than the maximum stay | Yes | Yes |
+| `TOO_MANY_GUESTS` | More guests than the room type sleeps | No, the type is left out | Yes |
+
 ## Where every value comes from
 
 | Value the feature needs | Source | Status |
@@ -47,13 +65,14 @@ Part 2, inventory service and daily job (2026-12-14):
 | Room name, description, size, beds, capacity, nightly price | `room_types` | Decided |
 | Amenities | `amenities`, `room_type_amenities` | Decided |
 | Photos | `room_images`, pointing to the `/images/...` files in `frontend/public` | Decided |
-| Rooms left | Lowest `total_rooms - booked_rooms` over the nights of the stay | Decided |
-| "Show rooms left at 3 or fewer" | S04, stored in backend configuration | Decided |
+| `available`, `roomsLeft` | Lowest `total_rooms - booked_rooms` over the nights of the stay; 0 if a night has no row | Decided |
+| "Show rooms left at 3 or fewer" | S04, stored in backend configuration (`app.availability.few-rooms-left`) | Decided |
 | Total rooms per night | Active rooms minus blocked rooms, set by the inventory job | Decided |
 | Extra inventory nights (7) | Schema section 7, stored in backend configuration (`app.availability.extra-inventory-nights`) | Decided |
 | Inventory job interval (24 hours) | Schema section 7 ("Daily"), stored in backend configuration (`app.availability.maintenance-interval`) | Decided |
 | Booked rooms | 0 on a new row, never changed by the inventory job | Decided |
-| Taxes | `tax_rules` that are active, apply to room nights and cover the stay dates | Decided |
+| Taxes | `tax_rules` of the branch that are active, apply to room nights (`ROOM` or `ALL`) and are valid on the dates given under "Tax dates" | Decided |
+| Persons for per-person taxes | The guest count | Decided |
 | Subtotal, tax lines, total, down payment | Calculated on the server, rounded half up per tax line | Decided |
 | "Today" | Injected `Clock` in the branch timezone | Decided |
 | Ratings and reviews | None until Phase 5 | Decided |
@@ -62,12 +81,12 @@ Part 2, inventory service and daily job (2026-12-14):
 
 - **AC-1**: The branch list returns active branches only. A closed branch is not listed, and its room types return 404.
 - **AC-2**: A room type returns its details, amenities, capacity, nightly price with currency, and photos with the cover first. Inactive or unknown ids return 404.
-- **AC-3**: A search returns each active type of the branch that sleeps the guest count. `roomsLeft` is 0 if any night is full or has no inventory row.
-- **AC-4**: The exact `roomsLeft` is returned only when it is 3 or fewer. Above that, the API says only that rooms are available.
+- **AC-3**: A search returns each active type of the branch that sleeps the guest count. If any night is full or has no inventory row, `available` is false and `roomsLeft` is 0.
+- **AC-4**: `roomsLeft` holds the exact number only when it is 3 or fewer. Above that it is null and `available` is true.
 - **AC-5**: Check-out on or before check-in is refused with 400.
 - **AC-6**: With default settings, 14 nights is accepted and 15 refused. Check-in 5 days ahead is accepted, and 6 days ahead or in the past is refused. Each refusal has a stable error code, and a branch override changes the limit.
 - **AC-7**: "Today" follows the branch timezone: at one instant, Manila and Kyoto can accept different dates.
-- **AC-8**: A quote for more guests than the room type sleeps is refused with a stable error code.
+- **AC-8**: A quote for more guests than the room type sleeps is refused with 400 `TOO_MANY_GUESTS`. The search leaves that type out.
 - **AC-9**: Choosing a theme filters the results. The search bar starts on Standard.
 - **AC-10**: Total = nightly price x nights + added taxes. Included taxes are listed but not added. Tests cover all four calculation methods, included and added, in PHP and JPY.
 - **AC-11**: A price or total sent in a request has no effect on the quote.
@@ -83,6 +102,12 @@ Part 2, inventory service and daily job (2026-12-14):
 - **AC-21**: Closed branches and inactive room types get no new rows. An active type with no rooms gets rows with 0. Past nights and `booked_rooms` never change.
 - **AC-22**: A room block or booking saved while the job runs is not lost.
 - **AC-23**: The job runs at app start under a ShedLock lock. A failure in one branch does not stop the others.
+- **AC-24**: For the same room type, stay and guests, the search and the quote return the same total and availability.
+- **AC-25**: A quote for a sold-out type returns 200 with the full price, `available` false and `roomsLeft` 0.
+- **AC-26**: Each refused stay returns 400 with its own code from the Part 3 list. If several apply, the first in that order is returned. A missing or badly written date returns `BAD_REQUEST`, and a guest count below 1 returns `VALIDATION_FAILED`.
+- **AC-27**: If a per-night tax changes mid-stay, the quote has one line per rule, each charged for its own nights. A rule's last date is included. A percentage or per-stay tax follows the check-in date only.
+- **AC-28**: Switched-off rules, `EXTRAS` rules and other branches' rules never affect a price. Tax lines follow `sort_order`.
+- **AC-29**: A search in an unknown or closed branch returns 404. So does a quote for an unknown or inactive type, or one in a closed branch.
 
 ## Assumptions
 
@@ -91,6 +116,12 @@ Part 2, inventory service and daily job (2026-12-14):
 - If the app is killed during a run, the lock stays for up to 2 minutes. A restart inside that time skips the first run and waits 24 hours. This matters only on an empty database, and another restart fixes it.
 - An oversold night logs an error on every run until staff fix it. There is no in-app alert yet, because notifications are not built.
 - Room type lists are paged. Branches, themes and search results are not, because the page shows them all.
+- `guests` is required on the search and the quote, because it can change the price.
+- Without a theme, the search returns all themes. An unknown theme returns an empty list, like the catalog.
+- Search results are sorted by name. The page moves sold-out types to the end.
+- `downPaymentMinor` is null when the branch offers no down payment. Pay after checkout is read from the branch settings.
+- The price calculator takes one guest number. Children are added when staff bookings are built.
+- Rooms in closed buildings and room types of inactive themes still appear. Both are open questions in `context/progress-tracker.md`.
 - The homepage category cards use the first branch by name. Its review section is hidden until Phase 5.
 - The API returns default-language text only. Translations come in Phase 5.
 - The booking pages keep sample data until 1b and 1c. The sample ids change to the seeded ids, so "Book" still works.
@@ -122,3 +153,13 @@ Step 4 in detail (Part 2), backend only, branch `feature/3-inventory-job`:
 4. `availability`: `InventoryService`, which maintains one branch in one transaction
 5. `availability`: the scheduled job, which loops over active branches
 6. Tests for AC-13, AC-14 and AC-19 to AC-23, then `./mvnw verify`
+
+Steps 5 and 6 in detail (Part 3), backend only, branch `feature/3-search-and-quote` from an updated `main`. Steps 7 and 8 are Part 4:
+
+1. `branches`: a tax rule repository, and a service that returns a branch's active room taxes for a stay
+2. `availability`: the price calculator, with unit tests for AC-10, AC-12, AC-27 and AC-28 in PHP and JPY
+3. `availability`: the stay checks and the five error codes
+4. `rooms`: an unpaged list of the types that fit a branch, theme and guest count
+5. `availability`: the rooms-left query, then the search and quote services and controller
+6. Open `GET /api/v1/availability` and `GET /api/v1/room-types/*/quote` in `SecurityConfig`
+7. Integration tests for the remaining criteria, test case rows, then `./mvnw verify`
