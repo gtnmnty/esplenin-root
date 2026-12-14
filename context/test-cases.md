@@ -64,6 +64,13 @@ Scope items: 1, 2, 3, 4, 5, 17
 | TC-001-04 | 1 | The room type list is paged within limits, in a stable order; bad values are refused with 400 | Integration | Should | PASSING | `RoomCatalogTests` |
 | TC-001-05 | 1 | Demo data loads in dev and staging only and is safe to run again | Integration | Must | PASSING | `DemoSeedTests`, `RoomCatalogTests`; the built Docker image was not run |
 | TC-002-02 | 2 | A branch setting overrides the global one; the Supervisor refund limit is never returned | Integration | Must | PASSING | `RoomCatalogTests` |
+| TC-003-06 | 3 | The inventory job gives every active room type one row for each night from today to today + advance days + maximum stay + 7; a second run changes nothing | Integration | Must | PASSING | `InventoryTests` (Spec 01 AC-13) |
+| TC-003-07 | 3 | The job recounts total rooms after a room is added, retired, blocked or released; a block covers its start date but not its end date | Integration | Must | PASSING | `InventoryTests` (AC-14, AC-19) |
+| TC-003-08 | 3 | A night with more bookings than rooms is set to the booked count and logged as an error | Integration | Must | PASSING | `InventoryTests` (AC-14) |
+| TC-003-09 | 3 | Each branch's window starts on its own date and follows its own advance and stay settings | Integration | Must | PASSING | `InventoryTests` (AC-20) |
+| TC-003-10 | 3 | Closed branches and inactive room types get no new rows, a type with no rooms gets 0, and past nights are left as they were | Integration | Should | PASSING | `InventoryTests` (AC-21) |
+| TC-003-11 | 3 | A booking or room block saved while the job runs is not lost | Concurrency | Must | PASSING | `InventoryTests` (AC-22) |
+| TC-003-12 | 3 | The job runs at app start under a lock, and a failure in one branch does not stop the others | Integration | Should | PASSING | `InventoryJobTests`, `InventoryJobFailureTests` (AC-23) |
 
 ## Guest: Booking and Payment
 
@@ -361,7 +368,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
-| Guest: Search and Price | 19 | 14 | 0 | 5 | 0 |
+| Guest: Search and Price | 26 | 14 | 0 | 12 | 0 |
 | Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
@@ -374,6 +381,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **227** | **189** | **2** | **36** | **0** |
+| **All** | **234** | **189** | **2** | **43** | **0** |
 
-Last updated: 2026-12-14 (Phase 1a Part 1: TC-001-02 to 05 and TC-002-02 added and passing)
+Last updated: 2026-12-14 (Phase 1a Part 2: TC-003-06 to 12 added and passing)

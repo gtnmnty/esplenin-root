@@ -67,7 +67,7 @@ common/models/entity/ common/models/enums/   <- base entity classes, enums used 
 config/ security/ exceptions/ response/ validation/ utils/   <- shared, no business rules
 ```
 
-Which package owns which table is listed in `context/architecture.md`. Features depend on each other only through the other feature's service (never its repository or entity), and keep helpers package-private where possible.
+Which package owns which table is listed in `context/architecture.md`. Features depend on each other only through the other feature's service (never its repository or entity), and keep helpers package-private where possible. Repositories sit in `<feature>/repositories/` and are `public` only because of that folder: only their own feature may import them, and `RepositoryAccessTests` fails the build otherwise.
 
 - Entity base classes in `common/models/entity/`: `BaseEntity` (UUIDv7 id) → `CreatedEntity` → `TimestampedEntity` → `VersionedEntity`; pick by the columns the table has. `AssignedIdEntity` is for keys the app sets (composite keys, provider event ids) and implements `Persistable`. `CheckoutIntent` declares its own random UUID.
 - Every foreign key is a plain `UUID` field. No `@ManyToOne`/`@OneToMany`, no cascades. Load related rows through the owning feature's service or a query.
