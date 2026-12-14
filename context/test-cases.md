@@ -45,20 +45,25 @@ Scope items: 1, 2, 3, 4, 5, 17
 
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-001-01 | 1 | Room types page shows photos, amenities, capacity and price per night | Integration | Should | NOT WRITTEN |  |
-| TC-002-01 | 2 | Branch dropdown lists active branches only; a closed branch is not selectable | Integration | Should | NOT WRITTEN |  |
+| TC-001-01 | 1 | Room types page shows photos, amenities, capacity and price per night | Integration | Should | NOT WRITTEN | Partly: API checked by `RoomCatalogTests`; the page still uses sample data |
+| TC-002-01 | 2 | Branch dropdown lists active branches only; a closed branch is not selectable | Integration | Should | NOT WRITTEN | Partly: API checked by `RoomCatalogTests`; the dropdown still uses sample data |
 | TC-003-01 | 3 | Search offers only room types that are free on every night for the dates and guest count; a sold-out type is returned with 0 rooms left | Integration | Must | NOT WRITTEN | S04 shows sold-out types greyed out |
 | TC-003-02 | 3 | Check-out on or before check-in is rejected | Unit | Must | NOT WRITTEN |  |
 | TC-003-03 | 3 | A stay of 14 nights is accepted and 15 nights is refused | Unit | Must | NOT WRITTEN | Max stay default |
 | TC-003-04 | 3 | Check-in 5 days ahead is accepted and 6 days ahead is refused | Unit | Must | NOT WRITTEN | Uses branch timezone and controllable clock |
-| TC-003-05 | 3 | Guest count above the room type capacity is refused | Unit | Should | NOT WRITTEN |  |
-| TC-004-01 | 4 | Theme is Standard by default; choosing another theme filters the results | Integration | Should | NOT WRITTEN |  |
+| TC-003-05 | 3 | Guest count above the room type capacity is refused | Unit | Should | NOT WRITTEN | Partly: search drops types that are too small (`RoomCatalogTests`); the quote refusal is not built |
+| TC-004-01 | 4 | Theme is Standard by default; choosing another theme filters the results | Integration | Should | NOT WRITTEN | Partly: API filter checked by `RoomCatalogTests`; the Standard default is in the page, not wired |
 | TC-005-01 | 5 | Price breakdown equals nightly rate x nights plus taxes, matching the server calculation exactly | Unit | Must | NOT WRITTEN | Minor units |
 | TC-005-02 | 5 | Percentage and fixed taxes, included and added, give the correct total | Unit | Must | NOT WRITTEN |  |
 | TC-005-03 | 5 | A price or total sent by the browser is ignored; the server recalculates | Integration | Must | NOT WRITTEN |  |
 | TC-005-04 | 5 | 'Today' and all cutoffs use the branch timezone, not the server timezone | Unit | Must | NOT WRITTEN |  |
 | TC-017-01 | 17 | Language switch changes all visible text in English, French, Japanese and Chinese | E2E | Should | NOT WRITTEN |  |
-| TC-017-02 | 17 | Prices show in the branch currency with no conversion | Integration | Must | NOT WRITTEN |  |
+| TC-017-02 | 17 | Prices show in the branch currency with no conversion | Integration | Must | NOT WRITTEN | Partly: API checked by `RoomCatalogTests`; the page still uses sample data |
+| TC-001-02 | 1 | An inactive or unknown room type, or one of a closed branch, returns 404 and is left out of search | Integration | Must | PASSING | `RoomCatalogTests` |
+| TC-001-03 | 1 | The public catalog can be read signed out and by every staff role, and accepts no writes | Integration | Must | PASSING | `RoomCatalogTests` |
+| TC-001-04 | 1 | The room type list is paged within limits, in a stable order; bad values are refused with 400 | Integration | Should | PASSING | `RoomCatalogTests` |
+| TC-001-05 | 1 | Demo data loads in dev and staging only and is safe to run again | Integration | Must | PASSING | `DemoSeedTests`, `RoomCatalogTests`; the built Docker image was not run |
+| TC-002-02 | 2 | A branch setting overrides the global one; the Supervisor refund limit is never returned | Integration | Must | PASSING | `RoomCatalogTests` |
 
 ## Guest: Booking and Payment
 
@@ -356,7 +361,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
-| Guest: Search and Price | 14 | 14 | 0 | 0 | 0 |
+| Guest: Search and Price | 19 | 14 | 0 | 5 | 0 |
 | Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
@@ -369,6 +374,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **222** | **189** | **2** | **31** | **0** |
+| **All** | **227** | **189** | **2** | **36** | **0** |
 
-Last updated: 2026-12-05 (Phase 0 Part 4b: TC-021-03, 08, 09, 21 to 31, TC-046-02, 03, 04, 08 and TC-057-03 passing; TC-057-02 manual passed)
+Last updated: 2026-12-14 (Phase 1a Part 1: TC-001-02 to 05 and TC-002-02 added and passing)
