@@ -43,6 +43,7 @@ Part 2, inventory service and daily job (2026-12-14):
 
 Part 3, search and quote (2026-12-14):
 
+- **Category choice**: the guest chooses a room category by picking a result card (Scope 4). The search has no category filter (owner, 2026-12-14). Reason: the S04 search bar lists none, and a search filtered to one theme shows at most one room type per category.
 - **One search call**: `GET /api/v1/availability` returns the full catalog room type, the availability and the stay total for each result, but no tax lines. Reason: the results page needs one request, and the catalog is paged while the search is not.
 - **Sold-out quote**: `GET /api/v1/room-types/{id}/quote` answers 200 with the full price and `available` false. Reason: sold out is a valid answer, and the room page shows the price next to the "sold out" message. 409 is kept for booking in 1b.
 - **Error codes**: each refused stay has its own code, all with status 400, because the guest needs a different fix for each. They are checked in this order and only the first problem is returned:
