@@ -123,6 +123,7 @@ Update this file after every meaningful implementation change.
 ## Open Questions
 
 - Inactive themes (found building Phase 1a, 2026-12-13): no document says whether room types of a deactivated theme are still shown. For now the theme list hides the theme, but the room type search and details still return its rooms. Decide before theme management (Scope 58).
+- Room blocks far ahead (found planning Phase 1a Part 2, 2026-12-14): schema section 7 refuses a block if any of its nights has no inventory row. Read literally, a room cannot be blocked past the booking window (26 nights ahead with the defaults). Decide before room blocks are built (Scope 42).
 - Legal text, needed before Phase 1b: the owner reviews `docs/legal-text-draft.md` (`terms.other`, `privacy.collect`, `privacy.retention`) and fills in the parts in brackets
 - S14 in the project documentation still has the old phase lines (the file was locked on 2026-12-13). Phase 1 must add pay after checkout (Scope 9), booking history (13) and paying the balance online (15). Phase 5 must add reviews (18)
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
@@ -218,6 +219,7 @@ Update this file after every meaningful implementation change.
   - The Next.js server reads public data directly from the backend, uncached for now. Everything else stays on `/api/*` (`code-standards.md`)
   - Search returns sold-out room types too, greyed out on the page (S04)
   - The page script policy (CSP, Open Questions L-1) is designed in 1c, because Stripe must be allowed
+  - If a night has more bookings than rooms, the inventory job lowers `total_rooms` to `booked_rooms` and logs an error (owner, 2026-12-14). Keeping the old value, as Spec 01 first said, would leave rooms on sale that do not exist
 
 ## Session Notes
 
