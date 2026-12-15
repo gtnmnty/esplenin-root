@@ -236,6 +236,11 @@ Update this file after every meaningful implementation change.
   - If a night has more bookings than rooms, the inventory job lowers `total_rooms` to `booked_rooms` and logs an error (owner, 2026-12-14). Keeping the old value, as Spec 01 first said, would leave rooms on sale that do not exist
   - A price quote for sold-out dates answers 200 with the full price and `available` false (owner, 2026-12-14). Sold out is a valid answer to a question; 409 is kept for a booking that loses the last room (1b)
   - Refused stays use one stable code each, all 400 (owner, 2026-12-14): `STAY_DATES_INVALID`, `CHECK_IN_PAST`, `CHECK_IN_TOO_FAR`, `STAY_TOO_LONG`, `TOO_MANY_GUESTS`. The guest needs a different fix for each, and 1b reuses them
+  - Parts 4 and 5 of Phase 1a (owner, 2026-12-14): Part 4 is the search bar and `/rooms`, Part 5 the room page and the homepage. Each part leaves a working site
+  - The theme dropdown has "All themes", but Standard stays the default everywhere (owner, 2026-12-14). Scope 4 sets the default; without the extra choice a guest could not see every theme in one search
+  - The guest dropdown stops at the largest room of the chosen branch, worked out by the Next.js server from the room type list (owner, 2026-12-14). No endpoint returns the number, and `branches` cannot depend on `rooms`
+  - When the backend is down, the homepage keeps its fixed content with one message in place of the search bar; `/rooms` and the room page show an error state (owner, 2026-12-14). A short backend restart must not take down the front page
+  - The demo seed gets a Kyoto room type with no rooms, so one type is always sold out (owner, 2026-12-14). The demo data has no bookings, and the pages need a real sold-out answer to test
 
 ## Session Notes
 
