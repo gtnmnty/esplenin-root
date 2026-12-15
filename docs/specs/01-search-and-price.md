@@ -2,7 +2,7 @@
 
 Status: Ratified
 Scope items: 1, 2, 3, 4, 5, 17 (branch currency only)
-Date: 2026-12-13 (Part 2, inventory service and daily job, and Part 3, search and quote, added 2026-12-14)
+Date: 2026-12-13 (Part 2, inventory service and daily job, Part 3, search and quote, and Parts 4 and 5, guest pages, added 2026-12-14)
 
 ## What we are building
 
@@ -23,6 +23,11 @@ This is the first of five Phase 1 parts: 1a search and price, 1b booking without
 - **Quote**: the full price breakdown for one room type and one stay. It saves nothing and holds no room.
 - **Total**: nightly price x nights, plus added taxes. Taxes already inside the price are listed but not added.
 - **Tax dates** (schema section 7): percentage and per-stay taxes use the rule valid on the check-in date. Per-night taxes use the rule valid on each night.
+- **Sample data**: the hard-coded rooms in the frontend. After Part 5 only the booking, manage and history pages use it, until 1b to 1e replace it.
+- **Demo data**: the backend's Flyway seed for dev and staging.
+- **Sold out**: the API answered, and at least one night has no free room. The card is greyed out but still shown.
+- **Empty**: no room type matches the search.
+- **Backend down**: the Next.js server got no usable answer: no connection, a timeout, a 5xx or an unexpected response shape. A refused stay (400) or an unknown room (404) is not "down".
 - **Correct a night**: recount `total_rooms` for a night that already has a row. `booked_rooms` is never changed by the job.
 
 ## Decisions made
@@ -56,6 +61,14 @@ Part 3, search and quote (2026-12-14):
 | `STAY_TOO_LONG` | More nights than the maximum stay | Yes | Yes |
 | `TOO_MANY_GUESTS` | More guests than the room type sleeps | No, the type is left out | Yes |
 
+Parts 4 and 5, guest pages (2026-12-14):
+
+- **Split**: Part 4 is the API helper, the search bar and `/rooms`. Part 5 is the room page and the homepage, and it closes Phase 1a. Reason: each part leaves a working site. The sample ids change in Part 4, so "Book" keeps working.
+- **Sold-out demo room**: the demo seed gets a Kyoto "Luxueux" with no rooms. Reason: the demo data has no reservations or blocks, so no room type was ever sold out, and the E2E tests cannot fake an answer that the Next.js server fetches. A seeded room block would need an employee as its creator.
+- **All themes**: the theme dropdown gets "All themes" (`theme=all` in the URL; the API is then called without a theme). Standard stays the default on the homepage and on plain `/rooms`, as Scope 4 says. A missing or unknown theme counts as Standard. Every result card shows its theme name, because one search can now list two rooms of the same category.
+- **Guest limit**: the guest dropdown stops at the highest `maxGuests` of the chosen branch, worked out from the room type list. The list is read in pages of 100 until all room types are loaded. Reason: no endpoint returns the number, and `branches` cannot ask `rooms` for it without a circular dependency. If the list grows large, a small endpoint in `rooms` can replace it.
+- **Backend down**: the homepage keeps its fixed content, shows one message in place of the search bar and hides both room carousels. `/rooms` and the room page show one error state with "Try again". Reason: a short backend restart must not take down the front page.
+
 ## Where every value comes from
 
 | Value the feature needs | Source | Status |
@@ -77,6 +90,13 @@ Part 3, search and quote (2026-12-14):
 | Subtotal, tax lines, total, down payment | Calculated on the server, rounded half up per tax line | Decided |
 | "Today" | Injected `Clock` in the branch timezone | Decided |
 | Ratings and reviews | None until Phase 5 | Decided |
+| Themes in the dropdown | `GET /themes`, plus "All themes" from the translations | Decided |
+| Guest limit in the dropdown | Highest `maxGuests` per branch, from `GET /room-types` | Decided |
+| Rooms on `/rooms` without dates | `GET /room-types` | Decided |
+| Rooms, rooms left and stay total on `/rooms` with dates | `GET /availability` | Decided |
+| Nightly price, tax lines and total on the room page | `GET /room-types/{id}/quote` | Decided |
+| "Today" in the date picker | Browser clock in the branch timezone; the API has the final say | Decided |
+| How long the Next.js server waits for the backend (5 seconds) | Constant in the frontend API helper; no document gives a number | Assumption |
 
 ## Acceptance criteria
 
@@ -110,6 +130,29 @@ Part 3, search and quote (2026-12-14):
 - **AC-28**: Switched-off rules, `EXTRAS` rules and other branches' rules never affect a price. Tax lines follow `sort_order`.
 - **AC-29**: A search in an unknown or closed branch returns 404. So does a quote for an unknown or inactive type, or one in a closed branch.
 
+Part 4, search bar and `/rooms`:
+
+- **AC-30**: After the seed runs, Kyoto "Luxueux" is returned with `available` false and `roomsLeft` 0 for any valid stay. Running the seed again adds nothing.
+- **AC-31**: The branch dropdown lists exactly the active branches from the API. The theme dropdown lists "All themes" and the active themes, and starts on Standard.
+- **AC-32**: The guest dropdown stops at the largest room of the chosen branch. With the demo data: 4 in Manila, 3 in Kyoto.
+- **AC-33**: `/rooms` without dates lists the matching room types with nightly prices, no total and no Book button. A missing or unknown theme lists Standard only; `theme=all` lists every theme.
+- **AC-34**: A valid search shows the API's total in the branch currency, with no conversion. "Rooms left: N" shows only when the API sends 1 to 3. Sold-out cards come last, are greyed out and cannot be booked.
+- **AC-35**: A stay the API refuses shows the message for its own error code, with that branch's limits, above the undated list.
+- **AC-36**: A search that matches nothing shows the empty state with "Clear search".
+- **AC-37**: With the backend down, `/rooms` shows the error state with a working "Try again". The header and footer stay.
+- **AC-38**: "View details" and "Book" open the same room and stay on the next page.
+- **AC-39**: A room with no photo, size, bed or description still shows. An unknown amenity gets a general icon.
+
+Part 5, room page and homepage:
+
+- **AC-40**: The room page shows API data. An unknown, inactive or badly written id returns a real 404. With the backend down it shows the error state, never "not found".
+- **AC-41**: The price box shows the quote's nightly price, each tax line and total unchanged. Included taxes are listed but not added. Two tax lines with the same name both show.
+- **AC-42**: Sold out shows the price and a disabled Book button. Too many guests, a refused stay and a search for another branch each show their own message and no Book button.
+- **AC-43**: The homepage carousels show API rooms with prices in each branch's currency.
+- **AC-44**: With the backend down, the homepage answers 200 with its fixed content, one search message with "Try again", and no carousels.
+- **AC-45**: The homepage and the room page show no ratings or reviews, and the homepage menu has no "Reviews" link.
+- **AC-46**: `/`, `/rooms` and the room page import no sample data, send no cookies to the backend, and look the same signed out and for every staff role.
+
 ## Assumptions
 
 - Same-day check-in can be booked until midnight, branch time.
@@ -123,10 +166,13 @@ Part 3, search and quote (2026-12-14):
 - `downPaymentMinor` is null when the branch offers no down payment. Pay after checkout is read from the branch settings.
 - The price calculator takes one guest number. Children are added when staff bookings are built.
 - Rooms in closed buildings and room types of inactive themes still appear. Both are open questions in `context/progress-tracker.md`.
-- The homepage category cards use the first branch by name. Its review section is hidden until Phase 5.
+- The homepage category cards use the first branch by name. With the demo data this is Kyoto (4 cards), not Manila (5 cards) as in the sample data. Its review section is hidden until Phase 5.
+- The `/rooms` URL uses the branch code (`branch=MNL`), not its id: it is readable, unique and the same in every database. Room pages use the room type id.
+- The room page shows the down payment as a percentage (S04). The amount appears on `/book`.
+- API responses are checked with Zod. Failures are logged on the Next.js server.
 - The API returns default-language text only. Translations come in Phase 5.
-- The booking pages keep sample data until 1b and 1c. The sample ids change to the seeded ids, so "Book" still works.
-- The guest page E2E tests need the backend running from this part on.
+- The booking pages keep sample data until 1b and 1c. The sample ids change to the seeded ids, so "Book" still works. Their local price preview could differ from the API if the demo taxes change.
+- The guest page E2E tests need the backend running from Part 4 on. CI does not run them. "Backend down" is checked by hand.
 - No rate limit on these reads yet. The 500 ms search target (S11) is measured in Phase 6.
 
 ## Open decisions
@@ -135,7 +181,7 @@ None for 1a. The legal text is needed before 1b: see `docs/legal-text-draft.md`.
 
 ## How to build it
 
-Branch `feature/3-room-search` in both repos. Merge the backend first.
+Merge the backend first. The branch of each part is named in its steps below.
 
 1. Backend: seed script, switched on for dev and staging and off in tests
 2. Backend: branch settings, branch list and themes
@@ -155,7 +201,7 @@ Step 4 in detail (Part 2), backend only, branch `feature/3-inventory-job`:
 5. `availability`: the scheduled job, which loops over active branches
 6. Tests for AC-13, AC-14 and AC-19 to AC-23, then `./mvnw verify`
 
-Steps 5 and 6 in detail (Part 3), backend only, branch `feature/3-search-and-quote` from an updated `main`. Steps 7 and 8 are Part 4:
+Steps 5 and 6 in detail (Part 3), backend only, branch `feature/3-search-and-quote` from an updated `main`. Steps 7 and 8 are Parts 4 and 5:
 
 1. `branches`: a tax rule repository, and a service that returns a branch's active room taxes for a stay
 2. `availability`: the price calculator, with unit tests for AC-10, AC-12, AC-27 and AC-28 in PHP and JPY
@@ -164,3 +210,20 @@ Steps 5 and 6 in detail (Part 3), backend only, branch `feature/3-search-and-quo
 5. `availability`: the rooms-left query, then the search and quote services and controller
 6. Open `GET /api/v1/availability` and `GET /api/v1/room-types/*/quote` in `SecurityConfig`
 7. Integration tests for the remaining criteria, test case rows, then `./mvnw verify`
+
+Steps 7 and 8 in detail (Part 4, search bar and `/rooms`), branch `feature/3-guest-rooms` in both repos:
+
+1. Backend: add the Kyoto room with no rooms to the demo seed, update the counts in `DemoSeedTests`, then `./mvnw verify`
+2. Frontend: a server-side API helper with Zod schemas, the 5 second limit and the "backend down" error
+3. Frontend: change the sample data to the seeded ids and codes, add the Kyoto room, and match its room counts to the seed
+4. Frontend: the search bar takes branches, themes and guest limits as props, on `/rooms` and the homepage, with the homepage's "backend down" message
+5. Frontend: `/rooms` with the list, the search, refused stays, and the empty and error states
+6. E2E tests for AC-31 to AC-36 and AC-38, then `pnpm lint` and `pnpm build`
+
+Steps 7 and 8 in detail (Part 5, room page and homepage), frontend only, branch `feature/3-room-page` from an updated `main`:
+
+1. Room page: details, quote and its states. Remove `generateStaticParams`, so the build needs no backend
+2. `PriceBreakdown`: key the rows by position, because two tax lines can have the same name
+3. Homepage: carousels from the API; remove the reviews section and its menu link
+4. E2E tests for AC-40 to AC-43 and AC-45. By hand, with the backend stopped: AC-18, AC-37 and AC-44
+5. Update TC-001-01, TC-002-01, TC-004-01 and TC-017-02 in `context/test-cases.md`, and the tracker
