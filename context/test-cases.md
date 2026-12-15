@@ -45,20 +45,20 @@ Scope items: 1, 2, 3, 4, 5, 17
 
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-001-01 | 1 | Room types page shows photos, amenities, capacity and price per night | Integration | Should | NOT WRITTEN | Partly: API checked by `RoomCatalogTests`; the page still uses sample data |
-| TC-002-01 | 2 | Branch dropdown lists active branches only; a closed branch is not selectable | Integration | Should | NOT WRITTEN | Partly: API checked by `RoomCatalogTests`; the dropdown still uses sample data |
+| TC-001-01 | 1 | Room types page shows photos, amenities, capacity and price per night | Integration | Should | PASSING | `RoomCatalogTests` (API), `guest-pages.spec.ts` (/rooms, Spec 01 Part 4). The room page and the homepage still use sample data until Part 5 |
+| TC-002-01 | 2 | Branch dropdown lists active branches only; a closed branch is not selectable | Integration | Should | NOT WRITTEN | API leaves closed branches out (`RoomCatalogTests`) and the dropdown lists the API branches (TC-002-03). No test closes a branch and checks the dropdown |
 | TC-003-01 | 3 | Search offers only room types that are free on every night for the dates and guest count; a sold-out type is returned with 0 rooms left | Integration | Must | PASSING | `AvailabilityTests` (Spec 01 AC-3) |
 | TC-003-02 | 3 | Check-out on or before check-in is rejected | Integration | Must | PASSING | `AvailabilityTests` (AC-5) |
 | TC-003-03 | 3 | A stay of 14 nights is accepted and 15 nights is refused | Integration | Must | PASSING | `AvailabilityTests` (AC-6); max stay default |
 | TC-003-04 | 3 | Check-in 5 days ahead is accepted and 6 days ahead is refused | Integration | Must | PASSING | `AvailabilityTests` (AC-6); also covers the past and a branch override |
 | TC-003-05 | 3 | Guest count above the room type capacity is refused | Integration | Should | PASSING | `AvailabilityTests` (AC-8): refused in a quote, left out of search |
-| TC-004-01 | 4 | Theme is Standard by default; choosing another theme filters the results | Integration | Should | NOT WRITTEN | Partly: API filter checked by `RoomCatalogTests` and `AvailabilityTests`; the Standard default is in the page, not wired |
+| TC-004-01 | 4 | Theme is Standard by default; choosing another theme filters the results | Integration | Should | PASSING | `RoomCatalogTests`, `AvailabilityTests` (API); `guest-pages.spec.ts` (Standard default, one theme, All themes, unknown theme) |
 | TC-005-01 | 5 | Price breakdown equals nightly rate x nights plus taxes, matching the server calculation exactly | Unit | Must | PASSING | `PriceCalculatorTests` (AC-10) |
 | TC-005-02 | 5 | Percentage and fixed taxes, included and added, give the correct total | Unit | Must | PASSING | `PriceCalculatorTests` (AC-10): all four methods in PHP and JPY |
 | TC-005-03 | 5 | A price or total sent by the browser is ignored; the server recalculates | Integration | Must | PASSING | `AvailabilityTests` (AC-11) |
 | TC-005-04 | 5 | 'Today' and all cutoffs use the branch timezone, not the server timezone | Integration | Must | PASSING | `AvailabilityTests` (AC-7): search and quote; later cutoffs get their own cases |
 | TC-017-01 | 17 | Language switch changes all visible text in English, French, Japanese and Chinese | E2E | Should | NOT WRITTEN |  |
-| TC-017-02 | 17 | Prices show in the branch currency with no conversion | Integration | Must | NOT WRITTEN | Partly: API checked by `RoomCatalogTests` and `AvailabilityTests` (search and quote); the page still uses sample data |
+| TC-017-02 | 17 | Prices show in the branch currency with no conversion | Integration | Must | PASSING | `RoomCatalogTests`, `AvailabilityTests` (API); `guest-pages.spec.ts` (/rooms in PHP and JPY). Part 5 adds the room page |
 | TC-001-02 | 1 | An inactive or unknown room type, or one of a closed branch, returns 404 and is left out of search | Integration | Must | PASSING | `RoomCatalogTests` |
 | TC-001-03 | 1 | The public catalog can be read signed out and by every staff role, and accepts no writes | Integration | Must | PASSING | `RoomCatalogTests` |
 | TC-001-04 | 1 | The room type list is paged within limits, in a stable order; bad values are refused with 400 | Integration | Should | PASSING | `RoomCatalogTests` |
@@ -80,6 +80,17 @@ Scope items: 1, 2, 3, 4, 5, 17
 | TC-005-06 | 5 | A down payment is quoted only when the branch offers one, as a share of the total with taxes | Integration | Must | PASSING | `AvailabilityTests`, `PriceCalculatorTests` (AC-12) |
 | TC-005-07 | 5 | Switched-off, expired, extras-only and other branches' taxes never affect a price; tax lines keep their order | Integration | Must | PASSING | `AvailabilityTests` (AC-28) |
 | TC-005-08 | 5 | Each tax is calculated on the room subtotal only, never on top of another tax | Unit | Must | PASSING | `PriceCalculatorTests` |
+| TC-001-06 | 1 | The Kyoto "Luxueux" demo room type has no rooms, so it is returned sold out for any valid stay; running the seed again adds nothing | Integration | Must | PASSING | `DemoSeedTests` (Spec 01 AC-30) |
+| TC-002-03 | 2 | The branch dropdown lists the active branches from the API | E2E | Should | PASSING | `guest-pages.spec.ts` (AC-31). Other active branches may exist locally |
+| TC-003-18 | 3 | /rooms without dates lists the room types with nightly prices, no total and no Book button | E2E | Should | PASSING | `guest-pages.spec.ts` (AC-33) |
+| TC-003-19 | 3 | A stay the API refuses shows the message for its own error code with the branch limits, above the undated list | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-35): past, wrong order, too far, too long |
+| TC-003-20 | 3 | A valid search shows the API total in the branch currency, "Rooms left" only at 1 to 3, and sold-out types last, greyed out and not bookable | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-34) |
+| TC-003-21 | 3 | The guest dropdown stops at the largest room of the chosen branch | E2E | Should | PASSING | `guest-pages.spec.ts` (AC-32): 4 in Manila, 3 in Kyoto |
+| TC-003-22 | 3 | A search that matches nothing shows the empty state with "Clear search" | E2E | Should | PASSING | `guest-pages.spec.ts` (AC-36) |
+| TC-003-23 | 3 | With the backend down, /rooms shows the error state with a working "Try again", and the homepage shows its search message | Manual | Should | MANUAL-PENDING | Spec 01 AC-37 and AC-44: needs the backend stopped, so CI does not run it. Checked by Claude in the browser on 2026-12-15; the developer has not confirmed |
+| TC-003-24 | 3 | "View details" and "Book" on a result open the same room with the same stay | E2E | Should | PASSING | `guest-pages.spec.ts` (AC-38) |
+| TC-003-25 | 3 | A room with no photo, size, bed or description still shows, and an unknown amenity gets a general icon | Unit | Should | NOT WRITTEN | Spec 01 AC-39. Vitest is not installed and no demo room lacks these values |
+| TC-004-02 | 4 | "Back to Rooms" from a room page keeps the guest's theme choice | E2E | Should | PASSING | `guest-pages.spec.ts`; found by the Part 4 review |
 
 ## Guest: Booking and Payment
 
@@ -377,7 +388,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
-| Guest: Search and Price | 35 | 5 | 0 | 30 | 0 |
+| Guest: Search and Price | 46 | 3 | 1 | 42 | 0 |
 | Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
@@ -390,6 +401,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **243** | **180** | **2** | **61** | **0** |
+| **All** | **254** | **178** | **3** | **73** | **0** |
 
-Last updated: 2026-12-14 (Phase 1a Part 3 test pass: TC-005-08 added and passing)
+Last updated: 2026-12-15 (Phase 1a Part 4 test pass: 11 cases added, 3 more passing)
