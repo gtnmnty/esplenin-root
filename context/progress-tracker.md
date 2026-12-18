@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13); Phase 1 Guest booking is next, starting with 1a Search and price (spec ratified 2026-12-13). Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is next. Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
-- Build Phase 1a, Search and price, from `docs/specs/01-search-and-price.md`. Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Plan and build Phase 1b, Booking without a card (run `/architect`; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -124,10 +124,22 @@ Update this file after every meaningful implementation change.
   - `./mvnw verify` passed (273 tests)
   - Not checked: the running app with the demo data, Neon, and the 500 ms search target (Phase 6)
 
+- Phase 1a Part 4, search bar and `/rooms` (2026-12-15), merged (backend PR #35, frontend PRs #27 and #28). Spec: `docs/specs/01-search-and-price.md` (AC-30 to AC-39):
+  - The homepage search bar and `/rooms` read the branch, theme and availability endpoints. The guest dropdown stops at the largest room of the branch (see Architecture Decisions). Stays the API refuses show one message per code
+  - Test cases TC-001-01 to -06, TC-002, TC-003 and TC-017-01, -02 recorded in `context/test-cases.md`
+
+- Phase 1a Part 5, room page and homepage (2026-12-18), frontend only, merged (frontend PR #29, branch `feature/3-room-page`). Spec: `docs/specs/01-search-and-price.md` (AC-40 to AC-46). Closes Phase 1a:
+  - `/rooms/[roomTypeId]` reads the room type and its branch from the API. The "Your stay" box shows the API quote, with sold-out and refused-stay messages. The homepage carousels (`#rooms`, `#choose`) read room types too. When the backend is down the homepage drops the carousels, and the room page shows a retry state. Unknown ids still answer a real 404. The reviews section and the "reviews" header link are gone until Phase 5
+  - `pnpm lint` and `pnpm build` pass, and the build is clean with the backend stopped. The guest page tests pass against the local backend (26 of 26, and 130 of 130 repeated five times). TC-001-07 to -09, TC-003-26, -27, TC-005-09 and TC-017-03 are passing
+  - Review (`/review`): the price box shows the retry state, not a made-up message, for a refusal that is not a stay problem, and the gallery falls back to the room name as alt text (frontend branch `fix/3-room-page-review`)
+  - Audit `reports/09-guest-rooms-audit.md` (2026-12-18): no Critical or High finding. `/book` and `/book/payment` now take the total and down payment from the API quote (M-1), so the room page and the booking pages cannot show different prices. Fixed too: room ids are encoded in API paths, one default guest count, the unused sample reviews and ratings removed. L-2 is left on purpose (see Open Questions)
+  - Not checked: AC-41 and TC-005-10 (same-name tax lines in the price box; Vitest is not installed), the manual cases TC-003-23, -28 and TC-017-04, and TC-002-01 (no test can close a branch)
+  - Still on sample data: pay options and the sold-out check on `/book` (the branch and room counts), and the confirmed, manage and history pages. 1b to 1e replace them
+
 ## Next Up
 
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
-  - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`
+  - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`. Built and merged (Parts 1 to 5)
   - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents
   - 1c Card payment (Scope 8, refund email of 11)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
@@ -135,6 +147,7 @@ Update this file after every meaningful implementation change.
 
 ## Open Questions
 
+- Room type list on every page view (audit of the guest rooms, 2026-12-18, L-2): the guest dropdown reads every room type, page after page, on each homepage and `/rooms` view. Fine for ten room types (owner: leave it until the catalog grows). Then add an endpoint or a `maxGuests` field on `GET /branches`, or decide how stale a cached limit may be
 - Inactive themes (found building Phase 1a, 2026-12-13): no document says whether room types of a deactivated theme are still shown. For now the theme list hides the theme, but the room type search and details still return its rooms. Decide before theme management (Scope 58).
 - Closed buildings (review of Phase 1a Part 2, 2026-12-14): the inventory job counts every active room, even in an `INACTIVE` or `UNDER_RENOVATION` building. Schema section 7 does the same, and no document says whether such rooms can be sold. Decide before building management (Scope 47).
 - Room blocks far ahead (found planning Phase 1a Part 2, 2026-12-14): schema section 7 refuses a block if any of its nights has no inventory row. Read literally, a room cannot be blocked past the booking window (26 nights ahead with the defaults). Decide before room blocks are built (Scope 42).
