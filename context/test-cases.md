@@ -45,7 +45,7 @@ Scope items: 1, 2, 3, 4, 5, 17
 
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-001-01 | 1 | Room types page shows photos, amenities, capacity and price per night | Integration | Should | PASSING | `RoomCatalogTests` (API), `guest-pages.spec.ts` (/rooms, Spec 01 Part 4). The room page and the homepage still use sample data until Part 5 |
+| TC-001-01 | 1 | Room types page shows photos, amenities, capacity and price per night | Integration | Should | PASSING | `RoomCatalogTests` (API), `guest-pages.spec.ts` (/rooms, Spec 01 Part 4). `guest-pages.spec.ts` also covers the room page (TC-001-07). Spec 01 Part 5 moved the room page and the homepage to the API |
 | TC-002-01 | 2 | Branch dropdown lists active branches only; a closed branch is not selectable | Integration | Should | NOT WRITTEN | API leaves closed branches out (`RoomCatalogTests`) and the dropdown lists the API branches (TC-002-03). No test closes a branch and checks the dropdown |
 | TC-003-01 | 3 | Search offers only room types that are free on every night for the dates and guest count; a sold-out type is returned with 0 rooms left | Integration | Must | PASSING | `AvailabilityTests` (Spec 01 AC-3) |
 | TC-003-02 | 3 | Check-out on or before check-in is rejected | Integration | Must | PASSING | `AvailabilityTests` (AC-5) |
@@ -58,7 +58,7 @@ Scope items: 1, 2, 3, 4, 5, 17
 | TC-005-03 | 5 | A price or total sent by the browser is ignored; the server recalculates | Integration | Must | PASSING | `AvailabilityTests` (AC-11) |
 | TC-005-04 | 5 | 'Today' and all cutoffs use the branch timezone, not the server timezone | Integration | Must | PASSING | `AvailabilityTests` (AC-7): search and quote; later cutoffs get their own cases |
 | TC-017-01 | 17 | Language switch changes all visible text in English, French, Japanese and Chinese | E2E | Should | NOT WRITTEN |  |
-| TC-017-02 | 17 | Prices show in the branch currency with no conversion | Integration | Must | PASSING | `RoomCatalogTests`, `AvailabilityTests` (API); `guest-pages.spec.ts` (/rooms in PHP and JPY). Part 5 adds the room page |
+| TC-017-02 | 17 | Prices show in the branch currency with no conversion | Integration | Must | PASSING | `RoomCatalogTests`, `AvailabilityTests` (API); `guest-pages.spec.ts` (/rooms in PHP and JPY); the room page and the homepage carousels in TC-005-09, TC-003-26 and TC-017-03 |
 | TC-001-02 | 1 | An inactive or unknown room type, or one of a closed branch, returns 404 and is left out of search | Integration | Must | PASSING | `RoomCatalogTests` |
 | TC-001-03 | 1 | The public catalog can be read signed out and by every staff role, and accepts no writes | Integration | Must | PASSING | `RoomCatalogTests` |
 | TC-001-04 | 1 | The room type list is paged within limits, in a stable order; bad values are refused with 400 | Integration | Should | PASSING | `RoomCatalogTests` |
@@ -91,6 +91,16 @@ Scope items: 1, 2, 3, 4, 5, 17
 | TC-003-24 | 3 | "View details" and "Book" on a result open the same room with the same stay | E2E | Should | PASSING | `guest-pages.spec.ts` (AC-38) |
 | TC-003-25 | 3 | A room with no photo, size, bed or description still shows, and an unknown amenity gets a general icon | Unit | Should | NOT WRITTEN | Spec 01 AC-39. Vitest is not installed and no demo room lacks these values |
 | TC-004-02 | 4 | "Back to Rooms" from a room page keeps the guest's theme choice | E2E | Should | PASSING | `guest-pages.spec.ts`; found by the Part 4 review |
+| TC-001-07 | 1 | The room page shows the API room: name, theme, branch, facts, amenities, photos and nightly price | E2E | Must | PASSING | `guest-pages.spec.ts` (Spec 01 AC-40) |
+| TC-001-08 | 1 | An unknown, inactive or badly written room id returns a real 404 | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-40) |
+| TC-001-09 | 1 | The homepage and the room page show no ratings or reviews, and the homepage menu has no "Reviews" link | E2E | Should | PASSING | `guest-pages.spec.ts` (AC-45). Reviews come in Phase 5 |
+| TC-003-26 | 3 | A sold-out room page shows the full price and a disabled Book button | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-42) |
+| TC-003-27 | 3 | Too many guests, a refused stay and a search for another branch each show their own message on the room page and no Book button | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-42) |
+| TC-003-28 | 3 | With the backend down, the room page shows the error state and never "not found", and the homepage keeps its fixed content with one search message and no carousels | Manual | Should | MANUAL-PENDING | Spec 01 AC-40 and AC-44: needs the backend stopped, so CI does not run it |
+| TC-005-09 | 5 | The room page price box shows the quote's nightly price, each added tax line and the total unchanged; included taxes are listed, not added | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-41) |
+| TC-005-10 | 5 | Two tax lines with the same name both show in the price breakdown | Unit | Should | NOT WRITTEN | Spec 01 AC-41. Vitest is not installed and no demo branch has two taxes with one name |
+| TC-017-03 | 17 | The homepage carousels show API rooms with prices in each branch's currency | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-43). The fan keeps its other slides hidden, so the test checks they are in the page |
+| TC-017-04 | 17 | `/`, `/rooms` and the room page import no sample data, send no cookies to the backend and look the same signed out and for every staff role | Manual | Should | MANUAL-PENDING | Spec 01 AC-46: a code check, no test can see the import graph |
 
 ## Guest: Booking and Payment
 
@@ -388,7 +398,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
-| Guest: Search and Price | 46 | 3 | 1 | 42 | 0 |
+| Guest: Search and Price | 56 | 4 | 3 | 49 | 0 |
 | Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
@@ -401,6 +411,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **254** | **178** | **3** | **73** | **0** |
+| **All** | **264** | **179** | **5** | **80** | **0** |
 
-Last updated: 2026-12-15 (Phase 1a Part 4 test pass: 11 cases added, 3 more passing)
+Last updated: 2026-12-18 (Phase 1a Part 5 test pass: 10 cases added, 7 passing)
