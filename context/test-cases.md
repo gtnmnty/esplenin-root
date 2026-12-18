@@ -99,6 +99,7 @@ Scope items: 1, 2, 3, 4, 5, 17
 | TC-003-28 | 3 | With the backend down, the room page shows the error state and never "not found", and the homepage keeps its fixed content with one search message and no carousels | Manual | Should | MANUAL-PENDING | Spec 01 AC-40 and AC-44: needs the backend stopped, so CI does not run it |
 | TC-005-09 | 5 | The room page price box shows the quote's nightly price, each added tax line and the total unchanged; included taxes are listed, not added | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-41) |
 | TC-005-10 | 5 | Two tax lines with the same name both show in the price breakdown | Unit | Should | NOT WRITTEN | Spec 01 AC-41. Vitest is not installed and no demo branch has two taxes with one name |
+| TC-005-11 | 5 | The booking pages show the server's total and down payment for the stay, from the same quote as the room page | E2E | Must | PASSING | `booking-pages.spec.ts` (Spec 01 AC-41, audit M-1). With the backend stopped both pages show the "price could not load" state (checked by hand). The confirmed and manage pages still use the sample preview |
 | TC-017-03 | 17 | The homepage carousels show API rooms with prices in each branch's currency | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-43). The fan keeps its other slides hidden, so the test checks they are in the page |
 | TC-017-04 | 17 | `/`, `/rooms` and the room page import no sample data, send no cookies to the backend and look the same signed out and for every staff role | Manual | Should | MANUAL-PENDING | Spec 01 AC-46: a code check, no test can see the import graph |
 
@@ -398,7 +399,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
-| Guest: Search and Price | 56 | 4 | 3 | 49 | 0 |
+| Guest: Search and Price | 57 | 4 | 3 | 50 | 0 |
 | Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
@@ -411,6 +412,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **264** | **179** | **5** | **80** | **0** |
+| **All** | **265** | **179** | **5** | **81** | **0** |
 
-Last updated: 2026-12-18 (Phase 1a Part 5 test pass: 10 cases added, 7 passing)
+Last updated: 2026-12-18 (Phase 1a Part 5 test pass: 11 cases added, 8 passing)
