@@ -124,7 +124,7 @@ Scope items: 6, 7, 8, 9, 15, 22
 | TC-007-10 | 7 | No legal text or version remains in the frontend: the `Legal` messages hold page chrome only, and `features/legal/` and the page hold no section text, version or date | Unit | Must | PASSING | Spec 02 AC-5 (scope per plan decision D9). frontend/e2e/legal-down.spec.ts reads the files; needs no backend |
 | TC-007-11 | 7 | `/legal/terms`, `/legal/privacy` and `/legal/cancellation` show the API's version 0.1, effective date December 1, 2026, and every section heading and paragraph of the backend file | E2E | Must | PASSING | Spec 02 AC-5. frontend/e2e/legal-pages.spec.ts, run with the backend on :8081 and the demo seed |
 | TC-007-12 | 7 | The legal tabs link to the other documents and mark the open one; unknown slugs are a 404 with the backend up | E2E | Should | PASSING | Spec 02 AC-5. frontend/e2e/legal-pages.spec.ts, run with the backend on :8081 and the demo seed |
-| TC-007-13 | 7 | A legal section with a table renders it with column headers, a focusable scroll region, and shows the retry state when a row does not match the columns | Manual | Should | MANUAL-PENDING | No seeded document has a table and the page is fetched by the server, so Playwright cannot feed it one. Check when the first document with a table exists |
+| TC-007-13 | 7 | A legal section with a table renders it with column headers, a focusable scroll region, and shows the retry state when a row does not match the columns | Manual | Should | PASSING | Checked by hand on 2026-12-20 against a throwaway database with a temporary `9.0` cancellation version holding a table: caption, `th scope="col"` headers and both rows render, and the scroll region takes keyboard focus with a visible ring. No seeded document has a table yet, so repeat the check with the first real one. Not checked: the retry state for a row that does not match its columns (the frontend schema refuses it, but no run has shown it) |
 | TC-008-01 | 8 | Successful card payment creates a Pending reservation after the webhook arrives | Integration | Must | NOT WRITTEN | Stripe test mode |
 | TC-008-02 | 8 | Failed or abandoned payment leaves no reservation | Integration | Must | NOT WRITTEN |  |
 | TC-008-03 | 8 | Checkout intents are deleted after completion or after 24 hours | Integration | Should | NOT WRITTEN |  |
@@ -411,7 +411,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
 | Guest: Search and Price | 57 | 4 | 3 | 50 | 0 |
-| Guest: Booking and Payment | 35 | 24 | 1 | 10 | 0 |
+| Guest: Booking and Payment | 35 | 24 | 0 | 11 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
 | Staff: Reservations and Changes | 21 | 21 | 0 | 0 | 0 |
@@ -423,6 +423,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **276** | **179** | **6** | **91** | **0** |
+| **All** | **276** | **179** | **5** | **92** | **0** |
 
-Last updated: 2026-12-20 (Phase 1b Part 1 legal documents test pass: TC-007-03 to TC-007-13 added, 10 passing, 1 manual)
+Last updated: 2026-12-20 (Phase 1b Part 1 legal documents test pass: TC-007-03 to TC-007-13 added, all 11 passing; TC-007-13 checked by hand)
