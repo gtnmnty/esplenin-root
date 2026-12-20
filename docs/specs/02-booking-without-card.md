@@ -48,6 +48,7 @@ All endpoints are public, under `/api/v1`, and state-changing ones need the CSRF
 - **Proof of acceptance**: the booking request sends the three version ids the page showed. The server never fills in whatever is current, because the guest might not have seen it.
 - **Version change between step 1 and step 2**: the reservation copies the intent's ids, with no recheck. The guest accepted at `terms_accepted_at`.
 - **`url` column**: the path only, for example `/legal/terms`. There is no page for old versions.
+- **No current version yet** (production before the owner's text is loaded): the links stay, and `/legal/[doc]` for a known document shows its tabs and a "not published yet" notice with a link to Privacy requests, not a 404. An unknown slug is still a 404. Reason: the footer and `/book` links must not lead to a not-found page.
 
 ### Checks
 
@@ -159,7 +160,7 @@ Part 1, legal documents:
 - **AC-2**: `GET /api/v1/legal-documents/{type}` returns the current version and its text sections. An unknown type, or no current version, returns 404.
 - **AC-3**: The app does not start if a version row has no file or the file's hash differs from `content_hash`.
 - **AC-4**: The seed loads version `0.1` of the three documents in dev and staging, is safe to re-run, and does not load in production or tests.
-- **AC-5**: `/legal/[doc]` shows the API's text, version and date. Backend down shows the retry state. No legal text or version remains in the frontend.
+- **AC-5**: `/legal/[doc]` shows the API's text, version and date. Backend down shows the retry state. A known document with no current version shows its tabs and a "not published yet" notice; an unknown slug is a 404. No legal text or version remains in the frontend.
 
 Part 2, create intent and code:
 

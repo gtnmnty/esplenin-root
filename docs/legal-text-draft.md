@@ -1,26 +1,28 @@
 # Legal Text Draft
 
-Status: Draft, waiting for the owner. Needed before Phase 1b.
+Status: Owner answers recorded (2026-12-20). Ready to become version 1.0 of the three documents (Step 6 B).
 
-Text for the three sections of `/legal/[doc]` that still show "To be supplied by the owner". Facts come from S02, S07, S08 and the retention table in `hotel_schema_v4.1.md`. Anything in **[brackets]** is not in the docs and only the owner can decide it.
+Text for the three sections of `/legal/[doc]` that still show "To be supplied by the owner". Facts come from S02, S07, S08 and the retention table in `hotel_schema_v4.1.md`. The parts the docs did not cover were in brackets; the owner answered them on 2026-12-20.
 
 This is a draft, not legal advice. Have a lawyer read it before any real guest uses the site.
 
+All company names, addresses, emails and phone numbers in this text are made up for this project. The email domain is reserved (.example) and the phone number is in a range kept for fiction.
+
 ## terms.other — Other terms
 
-**House rules.** Bring a valid ID: we check it before you check in. Check-in and check-out times are shown with your booking. Please follow the safety instructions at the hotel. **[Smoking, pets, visitors and quiet hours: your rules]**
+**House rules.** Bring a valid ID: we check it before you check in. Check-in and check-out times are shown with your booking. Please follow the safety instructions at the hotel. Smoking, including e-cigarettes, is not allowed anywhere indoors. Pets are not allowed; service animals are welcome. Only the guests named on the booking may stay overnight. Quiet hours are 22:00 to 07:00.
 
-**Damage.** **[Decide: do guests pay for damage they cause, and how is it charged?]**
+**Damage.** If you or your guests damage the room or hotel property, you pay the reasonable cost of repair or replacement. We add it to your booking's bill and give you a receipt. Damage we find after you check out is charged the same way, and until it is paid it counts as an unpaid balance.
 
 **Unpaid balances.** If you leave with a balance owed, you cannot make a new booking at any Esplenin branch until it is settled.
 
-**Our responsibility.** We are responsible for providing the room type you booked. If we cannot, because the last room was taken while you were paying or because the branch closes, we cancel the booking and refund everything you paid. **[Decide: any limit on liability for lost belongings or indirect losses]** Nothing in these terms takes away rights the law gives you.
+**Our responsibility.** We are responsible for providing the room type you booked. If we cannot, because the last room was taken while you were paying or because the branch closes, we cancel the booking and refund everything you paid. We are not responsible for valuables you leave outside the room safe or the front desk, or for indirect losses such as missed flights or lost earnings, except where the law makes us responsible. Nothing in these terms takes away rights the law gives you.
 
-**Governing law.** These terms follow the laws of **[country: the Philippines, or the country of the branch you booked]**. Consumer protection rules in your own country may also apply.
+**Governing law.** These terms follow the laws of the country where the branch you booked is located, and the courts of that country decide any dispute. Consumer protection rules in your own country may also apply.
 
 **Changes to these terms.** We may publish a new version. Your booking keeps the version you accepted when you booked.
 
-**Contact.** **[Company legal name, address, email and phone]**
+**Contact.** Esplenin Hotels Corporation, 100 Lantern Avenue, Harbor District, Port Esplen. Email: legal@esplenin.example. Phone: +1 202-555-0143.
 
 ## privacy.collect — What we collect
 
@@ -34,9 +36,9 @@ This is a draft, not legal advice. Have a lawyer read it before any real guest u
 
 **For security:** your IP address and a record of actions on your booking, such as cancelling it. We use these to prevent abuse and to resolve problems.
 
-**Who sees it.** Staff of the branch you booked, and company administrators. We also use service providers: Stripe for card payments, and providers for email, hosting and file storage. They may process data in other countries. **[Confirm: "We do not sell your data."]**
+**Who sees it.** Staff of the branch you booked, and company administrators. We also use service providers: Stripe for card payments, and providers for email, hosting and file storage. They may process data in other countries. We do not sell your data.
 
-**Data protection contact.** **[Name or role, and email, of the person who handles privacy questions]**
+**Data protection contact.** Our Data Protection Officer, at privacy@esplenin.example. You can also send a request on the Privacy requests page.
 
 ## privacy.retention — How long we keep data
 
