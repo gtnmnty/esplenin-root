@@ -4,7 +4,7 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is built on branch `feature/3-legal-documents` in both repos (2026-12-20, not merged yet), and Part 2, create intent and code, is next. Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is merged (2026-12-20), and Part 2, create intent and code, is next. Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
@@ -136,11 +136,17 @@ Update this file after every meaningful implementation change.
   - Not checked: AC-41 and TC-005-10 (same-name tax lines in the price box; Vitest is not installed), the manual cases TC-003-23, -28 and TC-017-04, and TC-002-01 (no test can close a branch)
   - Still on sample data: pay options and the sold-out check on `/book` (the branch and room counts), and the confirmed, manage and history pages. 1b to 1e replace them
 
+- Phase 1b Part 1, legal documents (2026-12-20), merged (backend PRs #41 and #42, frontend PRs #31 and #32, root PRs #43 and #45). Spec: `docs/specs/02-booking-without-card.md` (AC-1 to AC-5):
+  - `GET /api/v1/legal-documents` and `/{type}` (public) serve the current version of each type from `legal/<type>/<version>.<locale>.json`. The app does not start if a row has no file or a file differs from `content_hash`. `db/demo/R__demo_legal.sql` loads version `0.1` of the three documents in dev and staging
+  - `/legal/[doc]` reads the API: an unknown document is a 404, and a backend that is down or fails shows the retry state. The legal text and versions are gone from the frontend messages
+  - Built through the loop-engineering workflow (`.claude/agents/`): auditor and principal review found no Critical, High or Medium issue. `./mvnw verify` 328 of 328, and CI passed on #42. Against a throwaway backend the full Playwright suite passed (82 tests) except the backend-down spec, which now skips when the backend is up (#32). TC-007-03 to TC-007-13 are passing (TC-007-13 by hand)
+  - Checked by hand on a throwaway database: timeout (retry state after 5 seconds), recovery with "Try again", a 500 for a bad row (only that document shows the retry state), and the app refusing to start with a bad row
+
 ## Next Up
 
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
   - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`. Built and merged (Parts 1 to 5)
-  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Part 1 is built on branch `feature/3-legal-documents` (2026-12-20, AC-1 to AC-5, not merged): `GET /api/v1/legal-documents` and `/{type}`, text files with the startup hash check, the `0.1` demo seed, and `/legal/[doc]` reading the API. Parts 2 to 6 are not built
+  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Part 1 is merged (2026-12-20, see Completed). Parts 2 to 6 are not built
   - 1c Card payment (Scope 8, refund email of 11)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
   - 1e Booking history (Scope 13)
@@ -157,9 +163,8 @@ Update this file after every meaningful implementation change.
   - Docs sync after the build: S04 page 4 (balance and limit checks at submit, not on email entry) and page 6 (the confirmed page shows no summary), S08 (booking rate limits, hourly intent cleanup)
   - Until 1d, test bookings never free their rooms: reset the dev database when a branch sells out. A guest who loses both the page and the email has no recovery until staff resend (Phase 2) or booking history (1e)
   - 1c must change the unpaid count to use net paid; in 1b every `PENDING` or `APPROVED` reservation of the email counts
-  - Part 1 choices where Spec 02 is silent, for the owner to confirm (built 2026-12-20): a document type is named by its enum name in the API (`/legal-documents/TERMS_OF_SERVICE`), while the page slugs stay `terms`, `privacy`, `cancellation`; the startup check runs after the port opens (an `ApplicationRunner`), so the app answers for a moment before it stops; the text is read and hashed on every request, with no cache; AC-5 does not cover the mock versions in the staff admin legal section, which go with the Phase 4 publish page
   - Production has no legal version rows until the owner approves the text, so `/legal/*` answers 404 there and the footer and `/book` links lead to it. Decide before go-live whether that is acceptable
-  - A legal section's table is checked only by the frontend (one cell per column). Add the same check to the backend reader with the first document that has a table (TC-007-13 is a manual case until then)
+  - A legal section's table is checked only by the frontend (one cell per column). Add the same check to the backend reader with the first document that has a table (TC-007-13 passed a manual check with a temporary table; the mismatch case is not checked)
 - S14 in the project documentation still has the old phase lines (the file was locked on 2026-12-13). Phase 1 must add pay after checkout (Scope 9), booking history (13) and paying the balance online (15). Phase 5 must add reviews (18)
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
 - Email outbox (audit `reports/08-email-outbox-part-4a-audit.md`, 2026-12-03):
@@ -275,6 +280,11 @@ Update this file after every meaningful implementation change.
   - Checkout intent cleanup runs hourly, not daily (schema file and privacy draft updated). Reason: abandoned guest details live 24 to 25 hours, not up to 48
   - The confirmed page shows no booking data: it claims the link and redirects to `/manage/[token]?new=1`. In 1b the manage page is view only; Cancel, Pay balance and Invoice say "not available yet", and history and review are hidden
   - Code and confirmation emails use the existing outbox (up to 30 seconds)
+- Phase 1b Part 1 decisions (owner, 2026-12-20), where Spec 02 is silent:
+  - D1: the API names a document by its enum name (`/legal-documents/TERMS_OF_SERVICE`, exact match, anything else is 404). The page slugs stay `terms`, `privacy`, `cancellation`, mapped in one place in the frontend
+  - D3: the startup hash check runs before the web server starts listening (a `SmartInitializingSingleton`, changed from an `ApplicationRunner`). Reason: with the runner the port answered for about 170 ms before a bad file stopped the app
+  - D4: each checked text is cached in memory, keyed by file path and stored hash; a failed read is not cached. Reason: rows are append-only and the files ship inside the app, so a checked text cannot change while it runs. A row naming the same file with another hash is still checked and refused
+  - D9: AC-5 covers the guest legal page only. The mock versions in the staff admin legal section stay until the Phase 4 publish page
 
 ## Session Notes
 
