@@ -4,7 +4,7 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20) and its Part 1, legal documents, is next. Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is built on branch `feature/3-legal-documents` in both repos (2026-12-20, not merged yet), and Part 2, create intent and code, is next. Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
@@ -140,7 +140,7 @@ Update this file after every meaningful implementation change.
 
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
   - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`. Built and merged (Parts 1 to 5)
-  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. None built yet
+  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Part 1 is built on branch `feature/3-legal-documents` (2026-12-20, AC-1 to AC-5, not merged): `GET /api/v1/legal-documents` and `/{type}`, text files with the startup hash check, the `0.1` demo seed, and `/legal/[doc]` reading the API. Parts 2 to 6 are not built
   - 1c Card payment (Scope 8, refund email of 11)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
   - 1e Booking history (Scope 13)
@@ -157,6 +157,9 @@ Update this file after every meaningful implementation change.
   - Docs sync after the build: S04 page 4 (balance and limit checks at submit, not on email entry) and page 6 (the confirmed page shows no summary), S08 (booking rate limits, hourly intent cleanup)
   - Until 1d, test bookings never free their rooms: reset the dev database when a branch sells out. A guest who loses both the page and the email has no recovery until staff resend (Phase 2) or booking history (1e)
   - 1c must change the unpaid count to use net paid; in 1b every `PENDING` or `APPROVED` reservation of the email counts
+  - Part 1 choices where Spec 02 is silent, for the owner to confirm (built 2026-12-20): a document type is named by its enum name in the API (`/legal-documents/TERMS_OF_SERVICE`), while the page slugs stay `terms`, `privacy`, `cancellation`; the startup check runs after the port opens (an `ApplicationRunner`), so the app answers for a moment before it stops; the text is read and hashed on every request, with no cache; AC-5 does not cover the mock versions in the staff admin legal section, which go with the Phase 4 publish page
+  - Production has no legal version rows until the owner approves the text, so `/legal/*` answers 404 there and the footer and `/book` links lead to it. Decide before go-live whether that is acceptable
+  - A legal section's table is checked only by the frontend (one cell per column). Add the same check to the backend reader with the first document that has a table (TC-007-13 is a manual case until then)
 - S14 in the project documentation still has the old phase lines (the file was locked on 2026-12-13). Phase 1 must add pay after checkout (Scope 9), booking history (13) and paying the balance online (15). Phase 5 must add reviews (18)
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
 - Email outbox (audit `reports/08-email-outbox-part-4a-audit.md`, 2026-12-03):

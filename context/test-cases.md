@@ -114,6 +114,17 @@ Scope items: 6, 7, 8, 9, 15, 22
 | TC-006-03 | 6 | /book, code request and history-link request return 429 when the rate limit is exceeded | Integration | Should | NOT WRITTEN |  |
 | TC-007-01 | 7 | Booking is refused unless terms, privacy policy and cancellation policy are accepted | Integration | Must | NOT WRITTEN |  |
 | TC-007-02 | 7 | The accepted version of each document is stored with the reservation | Integration | Must | NOT WRITTEN |  |
+| TC-007-03 | 7 | The legal list returns id, type, version and effective date of the current version of each document, no text, hash or URL; a future-dated version is hidden until its instant, then replaces the older one; a type with no version is left out; two rows with the same date give a stable answer | Integration | Must | PASSING | Spec 02 AC-1. LegalDocumentApiTests |
+| TC-007-04 | 7 | One legal document returns its current version and text sections (with the table when present), no hash or URL; a file that changed after its row was stored is never served | Integration | Must | PASSING | Spec 02 AC-2. LegalDocumentApiTests, LegalDocumentReaderTests |
+| TC-007-05 | 7 | An unknown, wrong-case or no-current-version document type returns 404 NOT_FOUND; both legal reads work signed out and a deeper path is not open | Integration | Must | PASSING | Spec 02 AC-2. LegalDocumentApiTests |
+| TC-007-06 | 7 | The app does not start when a legal version row has no file or a wrong hash; the reader also refuses a file that is not JSON or has no sections | Integration | Must | PASSING | Spec 02 AC-3. LegalDocumentStartupTests boots the app; LegalDocumentCheckTests, LegalDocumentReaderTests |
+| TC-007-07 | 7 | The legal file lookup does not depend on the JVM default locale (Turkish dotless i) | Unit | Should | PASSING | LegalDocumentReaderTests |
+| TC-007-08 | 7 | The demo seed loads version 0.1 of the three documents, is safe to run again, and its hashes match the files; the test context has no seeded legal rows | Integration | Must | PASSING | Spec 02 AC-4. DemoSeedTests, LegalDocumentApiTests |
+| TC-007-09 | 7 | With the backend down, `/legal/[doc]` shows the retry state (title, text, working "Try again"), still shows the three tabs and no document text, version or date; an unknown document is still a 404 | E2E | Must | PASSING | Spec 02 AC-5. frontend/e2e/legal-down.spec.ts, run with nothing on :8081 |
+| TC-007-10 | 7 | No legal text or version remains in the frontend: the `Legal` messages hold page chrome only, and `features/legal/` and the page hold no section text, version or date | Unit | Must | PASSING | Spec 02 AC-5 (scope per plan decision D9). frontend/e2e/legal-down.spec.ts reads the files; needs no backend |
+| TC-007-11 | 7 | `/legal/terms`, `/legal/privacy` and `/legal/cancellation` show the API's version 0.1, effective date December 1, 2026, and every section heading and paragraph of the backend file | E2E | Must | PASSING | Spec 02 AC-5. frontend/e2e/legal-pages.spec.ts, run with the backend on :8081 and the demo seed |
+| TC-007-12 | 7 | The legal tabs link to the other documents and mark the open one; unknown slugs are a 404 with the backend up | E2E | Should | PASSING | Spec 02 AC-5. frontend/e2e/legal-pages.spec.ts, run with the backend on :8081 and the demo seed |
+| TC-007-13 | 7 | A legal section with a table renders it with column headers, a focusable scroll region, and shows the retry state when a row does not match the columns | Manual | Should | MANUAL-PENDING | No seeded document has a table and the page is fetched by the server, so Playwright cannot feed it one. Check when the first document with a table exists |
 | TC-008-01 | 8 | Successful card payment creates a Pending reservation after the webhook arrives | Integration | Must | NOT WRITTEN | Stripe test mode |
 | TC-008-02 | 8 | Failed or abandoned payment leaves no reservation | Integration | Must | NOT WRITTEN |  |
 | TC-008-03 | 8 | Checkout intents are deleted after completion or after 24 hours | Integration | Should | NOT WRITTEN |  |
@@ -400,7 +411,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
 | Guest: Search and Price | 57 | 4 | 3 | 50 | 0 |
-| Guest: Booking and Payment | 24 | 24 | 0 | 0 | 0 |
+| Guest: Booking and Payment | 35 | 24 | 1 | 10 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
 | Staff: Reservations and Changes | 21 | 21 | 0 | 0 | 0 |
@@ -412,6 +423,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **265** | **179** | **5** | **81** | **0** |
+| **All** | **276** | **179** | **6** | **91** | **0** |
 
-Last updated: 2026-12-18 (Phase 1a Part 5 test pass: 11 cases added, 8 passing)
+Last updated: 2026-12-20 (Phase 1b Part 1 legal documents test pass: TC-007-03 to TC-007-13 added, 10 passing, 1 manual)
