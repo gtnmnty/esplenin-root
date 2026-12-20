@@ -44,7 +44,7 @@ All endpoints are public, under `/api/v1`, and state-changing ones need the CSRF
 
 - **Text in the backend**: one JSON file per version and language (`legal/<type>/<version>.<locale>.json`), holding sections with a heading, paragraphs and an optional table. Reason: the text, its stored copy and its hash stay in one repo, and old versions stay readable.
 - **Startup check**: the app refuses to start if a version row has no file or the file's SHA-256 differs from `content_hash`.
-- **Rows**: the demo seed (dev and staging only) loads version `0.1` of each document. Production gets rows only after the owner approves the text, through a later migration or the Phase 4 publish page. Reason: rows can never be edited or deleted.
+- **Rows**: the demo seed (dev and staging only) loads versions `0.1` (a draft) and `1.0` (the owner's text) of each document, and `1.0` is the one served. Production gets rows only after the owner approves the text and the Before production gates in the tracker close, through a later migration or the Phase 4 publish page. Reason: rows can never be edited or deleted.
 - **Proof of acceptance**: the booking request sends the three version ids the page showed. The server never fills in whatever is current, because the guest might not have seen it.
 - **Version change between step 1 and step 2**: the reservation copies the intent's ids, with no recheck. The guest accepted at `terms_accepted_at`.
 - **`url` column**: the path only, for example `/legal/terms`. There is no page for old versions.
@@ -142,7 +142,7 @@ Six parts, backend first, each leaving a working site. The manage page comes bef
 | Manage token | 32 random bytes, stored as SHA-256 | Decided |
 | Manage token expiry | End of the check-out date plus 30 days, branch timezone (S08) | Decided |
 | Legal version ids, versions, effective dates | `legal_document_versions` | Decided |
-| Legal text | Backend JSON files. Draft `0.1` is the text the frontend shows today | Decided for dev. Open for production: the owner's final text |
+| Legal text | Backend JSON files. Draft `0.1` is the text the frontend showed first; `1.0` holds the owner's answers (made-up company details) | Decided for dev and staging. Open for production: a lawyer's review and the Before production gates |
 | `content_hash` | SHA-256 of the file | Decided |
 | Marketing consent row | `marketing_opt_in`; source `BOOKING`; the accepted privacy version; IP and browser of the verify request | Decided |
 | Source, status, payment option | `ONLINE`, `PENDING`, `PAY_AFTER_CHECKOUT` | Decided |
@@ -159,7 +159,7 @@ Part 1, legal documents:
 - **AC-1**: `GET /api/v1/legal-documents` returns the id, version and effective date of the current version of each type. A version dated in the future is not returned before its time.
 - **AC-2**: `GET /api/v1/legal-documents/{type}` returns the current version and its text sections. An unknown type, or no current version, returns 404.
 - **AC-3**: The app does not start if a version row has no file or the file's hash differs from `content_hash`.
-- **AC-4**: The seed loads version `0.1` of the three documents in dev and staging, is safe to re-run, and does not load in production or tests.
+- **AC-4**: The seed loads versions `0.1` and `1.0` of the three documents in dev and staging, and `1.0` is the current one, is safe to re-run, and does not load in production or tests.
 - **AC-5**: `/legal/[doc]` shows the API's text, version and date. Backend down shows the retry state. A known document with no current version shows its tabs and a "not published yet" notice; an unknown slug is a 404. No legal text or version remains in the frontend.
 
 Part 2, create intent and code:
