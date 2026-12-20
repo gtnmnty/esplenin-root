@@ -5,6 +5,7 @@
 # IDE and local settings
 .idea/
 .claude/settings.local.json
+.loop/
 
 # Secrets
 .env
