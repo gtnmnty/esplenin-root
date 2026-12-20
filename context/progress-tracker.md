@@ -150,6 +150,7 @@ Update this file after every meaningful implementation change.
   - 1c Card payment (Scope 8, refund email of 11)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
   - 1e Booking history (Scope 13)
+- Not in any phase yet, and both needed before production: the data retention job and the hourly backups (see Before production). The owner picks the phase; S14 is locked
 
 ## Open Questions
 
@@ -157,7 +158,7 @@ Update this file after every meaningful implementation change.
 - Inactive themes (found building Phase 1a, 2026-12-13): no document says whether room types of a deactivated theme are still shown. For now the theme list hides the theme, but the room type search and details still return its rooms. Decide before theme management (Scope 58).
 - Closed buildings (review of Phase 1a Part 2, 2026-12-14): the inventory job counts every active room, even in an `INACTIVE` or `UNDER_RENOVATION` building. Schema section 7 does the same, and no document says whether such rooms can be sold. Decide before building management (Scope 47).
 - Room blocks far ahead (found planning Phase 1a Part 2, 2026-12-14): schema section 7 refuses a block if any of its nights has no inventory row. Read literally, a room cannot be blocked past the booking window (26 nights ahead with the defaults). Decide before room blocks are built (Scope 42).
-- Legal text, needed before production (not before Phase 1b, since Spec 02): the brackets in `docs/legal-text-draft.md` are filled with the owner's answers (2026-12-20; the company and contact details are made up). Next: the `1.0` files and their migration (Step 6 B). Dev and staging use the draft as version `0.1`. Production refuses bookings (503 `BOOKING_UNAVAILABLE`) until real version rows are loaded
+- Legal text, needed before production (not before Phase 1b, since Spec 02): the brackets in `docs/legal-text-draft.md` are filled with the owner's answers (2026-12-20; the company and contact details are made up). Next: the `1.0` files and their migration (Step 6 B). Dev and staging use the draft as version `0.1`. Production refuses bookings (503 `BOOKING_UNAVAILABLE`) until real version rows are loaded. Step 6 B's migration is held by the gates in Before production
 - Phase 1b (Spec 02, 2026-12-20):
   - Before Part 2 runs, the owner adds the secret key for the email code hash to the env files
   - Docs sync after the build: S04 page 4 (balance and limit checks at submit, not on email entry) and page 6 (the confirmed page shows no summary), S08 (booking rate limits, hourly intent cleanup)
@@ -179,6 +180,19 @@ Update this file after every meaningful implementation change.
   - The expired history link text hard-codes "30 days"; read the S08 value when the history API exists
 - `/history`: the `design/auth/html/booking.html` mockup asks for a booking reference and an email. S04 page 8 asks for the email only, which was built
 - Refresh reuse after a reload (audit `reports/07-frontend-sign-in-part-3c-audit.md`, M-2, 2026-12-02): if the page reloads after the backend rotates the refresh token but before the browser gets the answer, the next request sends the old token again. The backend ends the session and logs `REFRESH_REUSE`, and the person must sign in again. It showed up in an early Playwright test that reloaded two tabs at once, so a quick reload is enough, not only a slow connection. Accepted for now. Decide again if staff pages get forms where a sign-out loses work, or if staging logs show many `REFRESH_REUSE` warnings. Option if needed: the backend accepts the last used token for a few seconds. That reverses the "no grace window" decision of 2026-12-01 and weakens theft detection for that time
+
+## Before production
+
+Things that must be true before a real guest uses the site. The privacy text (`docs/legal-text-draft.md`, `privacy.retention`) promises both of the first two, so the `1.0` legal text must not go live in production while either is open (recorded 2026-12-20, Step 6 A.3).
+
+- **Data retention job**: not built, in no phase. One ShedLock job (like `InventoryJob` and `EmailOutboxJob`) applying `hotel_schema_v4.1.md` section 6:
+  - Delete expired `refresh_tokens`, `verification_tokens` and `guest_tokens`; `checkout_intents` (1 hour after completion, 24 hours after creation if never completed; the privacy text promises this clean-up runs hourly); `room_type_inventory` 30 days after the stay date; `notifications` and `email_outbox` after 90 days; `data_requests` after 3 years
+  - Set `processed_webhook_events.payload` to null after 30 days
+  - After the legal period (5 years), anonymize the guest name, email and phone on reservations, payments, invoices, folio charges, approval requests and outstanding balances, clear review comments, and anonymize the reservation's audit rows
+  - It connects as the `retention_job` database role, the only role the triggers let update append-only audit rows. V1 creates the role without a password and without `LOGIN`; giving it a login and grants is an operations step outside the migration, not done yet
+  - Other `audit_logs` rows are archived after 1 year, and logs are deleted by Loki (7 and 30 days). Both depend on the logging stack, not on this job
+- **Database backups**: not built. Hourly, kept up to 7 days, with one restore tested. Depends on the staging and production setup (Phase 0 Part 5, deferred)
+- Open: the phase for each. Ask the owner, because S14 is locked and no document places them
 
 ## Architecture Decisions
 
