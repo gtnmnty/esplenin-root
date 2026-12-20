@@ -1,6 +1,6 @@
 # Legal Text Draft
 
-Status: Owner answers recorded (2026-12-20). Ready to become version 1.0 of the three documents (Step 6 B).
+Status: Version 1.0 of the three documents is built from this text and loaded by the dev and staging seed (2026-12-20, Step 6 B). The production rows wait for the Before production gates in the tracker. The company and contact details are made up, and no lawyer has read it.
 
 Text for the three sections of `/legal/[doc]` that still show "To be supplied by the owner". Facts come from S02, S07, S08 and the retention table in `hotel_schema_v4.1.md`. The parts the docs did not cover were in brackets; the owner answered them on 2026-12-20.
 
