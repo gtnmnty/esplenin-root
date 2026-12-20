@@ -44,7 +44,7 @@ This is a draft, not legal advice. Have a lawyer read it before any real guest u
 | --- | --- |
 | Bookings, payments and invoices | 5 years from the tax filing deadline. Then we remove your name, email and phone |
 | The history of actions on your booking | As long as the booking |
-| Booking details you entered but did not complete | Removed by a daily clean-up once they are 24 hours old |
+| Booking details you entered but did not complete | Removed by an hourly clean-up once they are 24 hours old |
 | Emails we sent you | 90 days |
 | Reviews | As long as the booking. The comment is cleared when your data is anonymized |
 | Your marketing choice | Permanently, as proof of your choice |

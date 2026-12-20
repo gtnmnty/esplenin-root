@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is next. Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20) and its Part 1, legal documents, is next. Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
-- Plan and build Phase 1b, Booking without a card (run `/architect`; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card.md` (six parts; Part 1, legal documents, is first; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -140,7 +140,7 @@ Update this file after every meaningful implementation change.
 
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
   - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`. Built and merged (Parts 1 to 5)
-  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents
+  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. None built yet
   - 1c Card payment (Scope 8, refund email of 11)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
   - 1e Booking history (Scope 13)
@@ -151,7 +151,12 @@ Update this file after every meaningful implementation change.
 - Inactive themes (found building Phase 1a, 2026-12-13): no document says whether room types of a deactivated theme are still shown. For now the theme list hides the theme, but the room type search and details still return its rooms. Decide before theme management (Scope 58).
 - Closed buildings (review of Phase 1a Part 2, 2026-12-14): the inventory job counts every active room, even in an `INACTIVE` or `UNDER_RENOVATION` building. Schema section 7 does the same, and no document says whether such rooms can be sold. Decide before building management (Scope 47).
 - Room blocks far ahead (found planning Phase 1a Part 2, 2026-12-14): schema section 7 refuses a block if any of its nights has no inventory row. Read literally, a room cannot be blocked past the booking window (26 nights ahead with the defaults). Decide before room blocks are built (Scope 42).
-- Legal text, needed before Phase 1b: the owner reviews `docs/legal-text-draft.md` (`terms.other`, `privacy.collect`, `privacy.retention`) and fills in the parts in brackets
+- Legal text, needed before production (not before Phase 1b, since Spec 02): the owner reviews `docs/legal-text-draft.md` (`terms.other`, `privacy.collect`, `privacy.retention`) and fills in the parts in brackets. Dev and staging use the draft as version `0.1`. Production refuses bookings (503 `BOOKING_UNAVAILABLE`) until real version rows are loaded
+- Phase 1b (Spec 02, 2026-12-20):
+  - Before Part 2 runs, the owner adds the secret key for the email code hash to the env files
+  - Docs sync after the build: S04 page 4 (balance and limit checks at submit, not on email entry) and page 6 (the confirmed page shows no summary), S08 (booking rate limits, hourly intent cleanup)
+  - Until 1d, test bookings never free their rooms: reset the dev database when a branch sells out. A guest who loses both the page and the email has no recovery until staff resend (Phase 2) or booking history (1e)
+  - 1c must change the unpaid count to use net paid; in 1b every `PENDING` or `APPROVED` reservation of the email counts
 - S14 in the project documentation still has the old phase lines (the file was locked on 2026-12-13). Phase 1 must add pay after checkout (Scope 9), booking history (13) and paying the balance online (15). Phase 5 must add reviews (18)
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
 - Email outbox (audit `reports/08-email-outbox-part-4a-audit.md`, 2026-12-03):
@@ -254,6 +259,19 @@ Update this file after every meaningful implementation change.
   - The guest dropdown stops at the largest room of the chosen branch, worked out by the Next.js server from the room type list (owner, 2026-12-14). No endpoint returns the number, and `branches` cannot depend on `rooms`
   - When the backend is down, the homepage keeps its fixed content with one message in place of the search bar; `/rooms` and the room page show an error state (owner, 2026-12-14). A short backend restart must not take down the front page
   - The demo seed gets a Kyoto room type with no rooms, so one type is always sold out (owner, 2026-12-14). The demo data has no bookings, and the pages need a real sold-out answer to test
+- Phase 1b decisions (owner, 2026-12-20, from `/architect`; `docs/specs/02-booking-without-card.md`):
+  - Booking flow in four steps: create intent, new code, verify, then status and a separate `POST` claim of the manage link. Verify never returns the token. Reason: one hand-off path for pay after checkout and cards (1c), and a `GET` cannot spend the one-time link
+  - Legal text lives in the backend, one JSON file per version and language. The app refuses to start if a file's SHA-256 differs from `content_hash`. Reason: text, stored copy and hash stay in one repo, and old versions stay readable
+  - Legal version rows: the demo seed loads `0.1` in dev and staging; production gets rows only after the owner approves the text. The booking request sends the three version ids the page showed, and a stale id is refused (409 `LEGAL_VERSION_CHANGED`)
+  - The outstanding balance and unpaid limit checks run at submit, not on email entry (departs from S04 page 4). Reason: an email-entry endpoint lets anyone probe a stranger's debts cheaply
+  - Booking rate limits per 15 minutes, in memory like sign-in: create intent 3 per email and 10 per IP; verify 10 per IP and email together; manage page 10 wrong links per IP (valid links are never counted); new code uses the database cap only
+  - The manage page loads its data from the browser through `/api/*`, so the backend sees each guest's own IP
+  - Reservation number: `<branch code>-<booking date yyMMdd, branch timezone>-<4 random characters>`, without `0 O 1 I L`, retried on a clash
+  - The reservation uses the price frozen on the intent. At verify the rules are checked again (stay dates, branch, pay after checkout still on, balance, limit), with a Postgres advisory lock per email
+  - If pay after checkout is turned off between the two steps, the booking is refused: every condition is checked when the reservation is created
+  - Checkout intent cleanup runs hourly, not daily (schema file and privacy draft updated). Reason: abandoned guest details live 24 to 25 hours, not up to 48
+  - The confirmed page shows no booking data: it claims the link and redirects to `/manage/[token]?new=1`. In 1b the manage page is view only; Cancel, Pay balance and Invoice say "not available yet", and history and review are hidden
+  - Code and confirmation emails use the existing outbox (up to 30 seconds)
 
 ## Session Notes
 

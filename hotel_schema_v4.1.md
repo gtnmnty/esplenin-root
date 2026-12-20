@@ -1407,7 +1407,7 @@ CREATE TRIGGER reviews_require_checkout BEFORE INSERT ON reviews
 
 #### 35. checkout_intents
 
-The booking details saved before a guest pays (card) or confirms their email (pay after checkout), so a successful payment can always become a reservation. Only the intent id goes into the Stripe PaymentIntent metadata, never guest details. The row also freezes the price the guest saw. When Stripe reports success, or the guest enters the correct email code, one transaction turns the intent into a reservation and marks it `COMPLETED`. The row holds guest personal data, so it is short-lived: a daily job deletes intents completed more than 1 hour ago and any intent older than 24 hours. If a payment succeeds and the intent is gone, the payment is refunded automatically (section 7).
+The booking details saved before a guest pays (card) or confirms their email (pay after checkout), so a successful payment can always become a reservation. Only the intent id goes into the Stripe PaymentIntent metadata, never guest details. The row also freezes the price the guest saw. When Stripe reports success, or the guest enters the correct email code, one transaction turns the intent into a reservation and marks it `COMPLETED`. The row holds guest personal data, so it is short-lived: an hourly job deletes intents completed more than 1 hour ago and any intent older than 24 hours. If a payment succeeds and the intent is gone, the payment is refunded automatically (section 7).
 
 | Column | Type | Req | Purpose and rules |
 | --- | --- | --- | --- |
@@ -1879,7 +1879,7 @@ WHERE housekeeping_status = 'CLEANING' AND cleaning_until <= now();
 | No-show and Pending expiry | Every 15 minutes | Moves due `APPROVED` reservations to `NO_SHOW` and cancels `PENDING` reservations whose check-in date has ended. Both create automatic refunds. |
 | Check-in reminders | Daily, around 09:00 branch time | Queues the reminder email for reservations arriving the next day (dedupe key `CHECKIN_REMINDER:<reservation id>:<check-in date>`). |
 | Inventory maintenance | Daily | Fills `room_type_inventory` for the booking window and recalculates `total_rooms` ("Inventory maintenance"). |
-| Checkout intent cleanup | Daily | Deletes intents completed more than 1 hour ago or created more than 24 hours ago (section 6). |
+| Checkout intent cleanup | Hourly | Deletes intents completed more than 1 hour ago or created more than 24 hours ago (section 6). |
 | Token cleanup | Daily, around 03:00 | Deletes expired `verification_tokens` and `guest_tokens` (section 6). |
 | Data retention | Daily, around 03:30 | Applies the rules in section 6. |
 
