@@ -109,10 +109,17 @@ Scope items: 6, 7, 8, 9, 15, 22
 
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-006-01 | 6 | Valid main guest details (name, email, phone, country) create a checkout intent | Integration | Must | NOT WRITTEN |  |
-| TC-006-02 | 6 | Missing or invalid name, email, phone or country is rejected with a clear error | Unit | Must | NOT WRITTEN |  |
-| TC-006-03 | 6 | /book, code request and history-link request return 429 when the rate limit is exceeded | Integration | Should | NOT WRITTEN |  |
-| TC-007-01 | 7 | Booking is refused unless terms, privacy policy and cancellation policy are accepted | Integration | Must | NOT WRITTEN |  |
+| TC-006-01 | 6 | Valid main guest details (name, email, phone, country) create a checkout intent | Integration | Must | PASSING | Spec 02 AC-6. CheckoutIntentTests |
+| TC-006-02 | 6 | Missing or invalid name, email, phone or country is rejected with a clear error | Unit | Must | PASSING | Spec 02 AC-8. CheckoutIntentTests (field matrix and the 150 and 254 limits); the test is Integration |
+| TC-006-03 | 6 | /book, code request and history-link request return 429 when the rate limit is exceeded | Integration | Should | NOT WRITTEN | The /book and code request parts are written and passing (Spec 02 AC-16, AC-18: CheckoutIntentTests tc006_03_*, tc009_08_*). The history-link part waits for Phase 1e |
+| TC-006-04 | 6 | The checkout intent freezes the server's price: one night row per date, tax lines with their rule ids, subtotal, tax and total equal to the public quote; a price or total sent in the request has no effect | Integration | Must | PASSING | Spec 02 AC-6, AC-7. CheckoutIntentTests, AvailabilityTests |
+| TC-006-05 | 6 | Creating an intent refuses a stay with the Spec 01 codes in their order; an unknown or inactive room type or a closed branch is 404; a full night is 409 ROOM_UNAVAILABLE, and a full check-out night does not count | Integration | Must | PASSING | Spec 02 AC-9. CheckoutIntentTests, AvailabilityTests |
+| TC-006-06 | 6 | Creating an intent returns only the first problem, in the order input, stay rules, availability, payment option, outstanding balance, unpaid limit, legal versions | Integration | Must | PASSING | Spec 02 AC-14. CheckoutIntentTests |
+| TC-006-07 | 6 | The same Idempotency-Key and email return the first intent and send no second code, also when sent at the same moment; the same key with another email is 409 IDEMPOTENCY_KEY_REUSED | Concurrency | Must | PASSING | Spec 02 AC-15. CheckoutIntentTests, CheckoutIntentConcurrencyTests |
+| TC-006-08 | 6 | Creating an intent needs an Idempotency-Key that is a UUID (else 400) and the CSRF token | Integration | Must | PASSING | Spec 02 AC-40 (part). CheckoutIntentTests |
+| TC-006-09 | 6 | A new code for an intent 24 hours old or older is 410 CHECKOUT_EXPIRED (one second before still works), an unknown intent is 404, and a completed intent gets 204 with nothing sent | Integration | Must | PASSING | Spec 02 AC-19. CheckoutIntentTests with MutableClock. Verify gets the same 410 in Part 3 |
+| TC-006-10 | 6 | A create refused by the IP limit does not use up one of the email's tries: after the IP is full, the same email still creates from another IP | Integration | Should | PASSING | Audit 10 L-3 (IP checked first). CheckoutIntentTests |
+| TC-007-01 | 7 | Booking is refused unless terms, privacy policy and cancellation policy are accepted | Integration | Must | PASSING | Spec 02 AC-8, AC-13 at step 1: a missing version id is 400 (tc006_02 field matrix), an old or other-type one 409. The reservation copies the intent's ids in Part 3. CheckoutIntentTests |
 | TC-007-02 | 7 | The accepted version of each document is stored with the reservation | Integration | Must | NOT WRITTEN |  |
 | TC-007-03 | 7 | The legal list returns id, type, version and effective date of the current version of each document, no text, hash or URL; a future-dated version is hidden until its instant, then replaces the older one; a type with no version is left out; two rows with the same date give a stable answer | Integration | Must | PASSING | Spec 02 AC-1. LegalDocumentApiTests |
 | TC-007-04 | 7 | One legal document returns its current version and text sections (with the table when present), no hash or URL; a file that changed after its row was stored is never served | Integration | Must | PASSING | Spec 02 AC-2. LegalDocumentApiTests, LegalDocumentReaderTests |
@@ -129,25 +136,30 @@ Scope items: 6, 7, 8, 9, 15, 22
 | TC-007-15 | 7 | The backend refuses a legal file whose table has a row with too few or too many cells, or no columns, even when the hash matches | Unit | Should | PASSING | Spec 02 AC-2. LegalDocumentReaderTests (3 cases). Mutation check: with the check removed, the 3 cases fail |
 | TC-007-16 | 7 | The shipped version 1.0 file of each document is read, the privacy retention table has two columns and nine rows of two cells, and the seed serves 1.0 as current | Integration | Should | PASSING | Spec 02 AC-2, AC-4. LegalDocumentReaderTests, DemoSeedTests. Mutation check: one changed byte in a 1.0 file stops the app from starting |
 | TC-007-17 | 7 | `/legal/privacy` renders the retention table of version 1.0 with its caption, column headers, every row and a focusable scroll region | E2E | Should | PASSING | Spec 02 AC-5. frontend/e2e/legal-pages.spec.ts, against the seeded backend; also seen in the browser |
+| TC-007-18 | 7 | Creating an intent with a legal version that is not current, of another type or not yet effective is 409 LEGAL_VERSION_CHANGED; with no current version of a type it is 503 BOOKING_UNAVAILABLE, which wins over a mismatch | Integration | Must | PASSING | Spec 02 AC-13. CheckoutIntentTests |
 | TC-008-01 | 8 | Successful card payment creates a Pending reservation after the webhook arrives | Integration | Must | NOT WRITTEN | Stripe test mode |
 | TC-008-02 | 8 | Failed or abandoned payment leaves no reservation | Integration | Must | NOT WRITTEN |  |
-| TC-008-03 | 8 | Checkout intents are deleted after completion or after 24 hours | Integration | Should | NOT WRITTEN |  |
+| TC-008-03 | 8 | Checkout intents are deleted after completion or after 24 hours | Integration | Should | PASSING | Spec 02 AC-20, hourly job. CheckoutIntentTests, CheckoutIntentCleanupJobTests. Card intents (1c) use the same rule |
 | TC-008-04 | 8 | Down payment of at least 30% of the grand total incl. taxes is accepted; below 30% is refused | Unit | Must | NOT WRITTEN |  |
 | TC-008-05 | 8 | Down payment is refused when the branch does not offer it | Integration | Must | NOT WRITTEN |  |
 | TC-008-06 | 8 | Down payment amount stays frozen; later changes adjust the balance, not the down payment | Integration | Should | NOT WRITTEN |  |
 | TC-008-07 | 8 | No raw card number, expiry or CVV appears in any request, log or database column | Integration | Must | NOT WRITTEN | Scan logs and schema |
-| TC-008-08 | 8 | The same booking or payment request with the same idempotency key creates one reservation | Integration | Must | NOT WRITTEN |  |
-| TC-009-01 | 9 | Pay after checkout is offered only when the branch allows it and the email has no outstanding balance | Integration | Must | NOT WRITTEN |  |
+| TC-008-08 | 8 | The same booking or payment request with the same idempotency key creates one reservation | Integration | Must | NOT WRITTEN | Intent-level idempotency is TC-006-07 (passing). One reservation per key needs Part 3 and Phase 1c |
+| TC-009-01 | 9 | Pay after checkout is offered only when the branch allows it and the email has no outstanding balance | Integration | Must | PASSING | Spec 02 AC-10, AC-11 at step 1; balance details in TC-022-01. The re-check at verify comes in Part 3. CheckoutIntentTests |
 | TC-009-02 | 9 | A correct 6-digit email code creates a Pending reservation | Integration | Must | NOT WRITTEN |  |
-| TC-009-03 | 9 | The code expires after 10 minutes | Unit | Must | NOT WRITTEN | Controllable clock |
-| TC-009-04 | 9 | A wrong code can be retried; the correct code still works within 10 minutes while fewer than 5 wrong guesses were made | Integration | Must | NOT WRITTEN | Per S08: 5 wrong guesses per code |
+| TC-009-03 | 9 | The code expires after 10 minutes | Unit | Must | PASSING | Spec 02 AC-23. EmailCodeTests with MutableClock; the test is Integration |
+| TC-009-04 | 9 | A wrong code can be retried; the correct code still works within 10 minutes while fewer than 5 wrong guesses were made | Integration | Must | PASSING | Spec 02 AC-23, through EmailCodeService.verify; the verify endpoint comes in Part 3. EmailCodeTests |
 | TC-009-05 | 9 | Code verification is rate limited per email and IP | Integration | Must | NOT WRITTEN | In addition to the per-code and per-intent limits (TC-009-07, TC-009-08) |
-| TC-009-06 | 9 | A third active unpaid reservation by the same email is refused; staff bookings are exempt | Integration | Must | NOT WRITTEN |  |
-| TC-009-07 | 9 | The 5th wrong guess revokes the code; the correct code is refused afterwards and a new code is needed | Integration | Must | NOT WRITTEN | Counter is in the database, not Redis |
-| TC-009-08 | 9 | A fourth code request for the same checkout intent within 15 minutes is refused; a new code revokes the old one | Integration | Must | NOT WRITTEN | Controllable clock |
+| TC-009-06 | 9 | A third active unpaid reservation by the same email is refused; staff bookings are exempt | Integration | Must | NOT WRITTEN | The guest part is written and passing at step 1 (Spec 02 AC-12: CheckoutIntentTests tc009_06_*). The staff exemption waits for staff booking (Phase 2); the re-check at verify comes in Part 3 |
+| TC-009-07 | 9 | The 5th wrong guess revokes the code; the correct code is refused afterwards and a new code is needed | Integration | Must | PASSING | Spec 02 AC-23. EmailCodeTests, including 8 wrong guesses at once |
+| TC-009-08 | 9 | A fourth code request for the same checkout intent within 15 minutes is refused; a new code revokes the old one | Integration | Must | PASSING | Spec 02 AC-18. EmailCodeTests, CheckoutIntentTests |
+| TC-009-09 | 9 | The email code has 6 digits, `guest_tokens` holds only its keyed hash, no response returns it, and the code email goes to the guest with the code and its life, after which the stored copy is cleared | Integration | Must | PASSING | Spec 02 AC-17 as amended 2026-12-23 (the raw code may sit in `email_outbox.params` until the email leaves). EmailCodeTests, CheckoutIntentTests |
+| TC-009-10 | 9 | No code and no code hash appear in the logs while codes are issued, replaced, guessed wrong, used and emailed | Integration | Must | PASSING | Spec 02 AC-17. EmailCodeTests with OutputCaptureExtension |
+| TC-009-11 | 9 | A code is used once; a used-up code rolled back with its transaction is live again; a wrong guess is kept even when the caller's transaction rolls back; failing uses that hold every pool connection still answer CODE_EXPIRED | Concurrency | Must | PASSING | Spec 02 AC-25 (code stays valid on a refusal); audit 10 L-2. EmailCodeTests, EmailCodePoolTests |
+| TC-009-12 | 9 | `app.booking.max-code-guesses` must be 1 to 5 (`guest_tokens.attempts` CHECK 0 to 5); 0 or 6 stops startup | Unit | Should | PASSING | AppPropertiesTests |
 | TC-015-01 | 15 | Guest pays the remaining balance online; payment status becomes Paid | Integration | Must | NOT WRITTEN |  |
 | TC-015-02 | 15 | A down payment guest pays only the difference after a staff change | Integration | Should | NOT WRITTEN |  |
-| TC-022-01 | 22 | A guest with an outstanding balance cannot start a new booking at any branch | Integration | Must | NOT WRITTEN |  |
+| TC-022-01 | 22 | A guest with an outstanding balance cannot start a new booking at any branch | Integration | Must | PASSING | Spec 02 AC-11 at step 1. CheckoutIntentTests, OutstandingBalanceTests (any branch; settled and written off pass; case-insensitive; the message reveals nothing). The re-check at verify comes in Part 3 |
 
 ## Guest: Manage, Cancel and History
 
@@ -415,7 +427,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
 | Guest: Search and Price | 57 | 4 | 3 | 50 | 0 |
-| Guest: Booking and Payment | 39 | 24 | 0 | 15 | 0 |
+| Guest: Booking and Payment | 51 | 14 | 0 | 37 | 0 |
 | Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
 | Staff: Reservations and Changes | 21 | 21 | 0 | 0 | 0 |
@@ -427,6 +439,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **280** | **179** | **5** | **96** | **0** |
+| **All** | **292** | **169** | **5** | **118** | **0** |
 
-Last updated: 2026-12-20 (TC-007-15 to TC-007-17 added for legal text 1.0 and the table checks, passing; earlier: TC-007-14 for the legal pages with no published version, passing; Phase 1b Part 1 legal documents test pass, TC-007-03 to TC-007-13, all 11 passing, TC-007-13 checked by hand)
+Last updated: 2026-12-23 (TC-006-10 and TC-009-12 added for the review's two test gaps, passing; Phase 1b Part 2 test pass: TC-006-04 to TC-006-09, TC-007-18 and TC-009-09 to TC-009-11 added; TC-006-01, TC-006-02, TC-007-01, TC-008-03, TC-009-01, TC-009-03, TC-009-04, TC-009-07, TC-009-08 and TC-022-01 now passing; TC-006-03, TC-008-08 and TC-009-06 partly written, rest waits for later parts; earlier, 2026-12-20: TC-007-15 to TC-007-17 added for legal text 1.0 and the table checks, passing; earlier: TC-007-14 for the legal pages with no published version, passing; Phase 1b Part 1 legal documents test pass, TC-007-03 to TC-007-13, all 11 passing, TC-007-13 checked by hand)

@@ -192,6 +192,7 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - It connects as the `retention_job` database role, the only role the triggers let update append-only audit rows. V1 creates the role without a password and without `LOGIN`; giving it a login and grants is an operations step outside the migration, not done yet
   - Other `audit_logs` rows are archived after 1 year, and logs are deleted by Loki (7 and 30 days). Both depend on the logging stack, not on this job
 - **Database backups**: not built. Hourly, kept up to 7 days, with one restore tested. Depends on the staging and production setup (Phase 0 Part 5, deferred)
+- **No parameter values in database logs**: in staging and production (Neon), statement logging must not record bind parameter values. `email_outbox.params` holds raw booking codes and reset links until the email leaves (Spec 02 AC-17, owner 2026-12-23), so logged values would break "tokens never appear in logs". Check the Neon project's logging settings when staging is set up (Phase 0 Part 5)
 - Open: the phase for each. Ask the owner, because S14 is locked and no document places them
 
 ## Architecture Decisions
