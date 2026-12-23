@@ -10,9 +10,16 @@ This folder holds one product in three parts. `hotel-reservation/` and `frontend
 - `frontend/` — Next.js 16.4.6 + React 19 + TypeScript app, pnpm. Its own git repo. Has its own `AGENTS.md`.
 - `context/` — the project specification and working rules (`architecture.md`, `code-standards.md`, `ai-workflow-rules.md`, `project-overview.md`, `progress-tracker.md`, `test-cases.md`, `ui-context.md`). Read `architecture.md` and `code-standards.md` before designing anything.
 - `refs/` — UI reference images (homepage, rooms, reservation summary, higher-role screens). Visual inspiration only; `context/ui-context.md` is the spec.
-- `.claude/skills/` — project-local skills, run as slash commands (`/architect`, `/kickoff`, and others).
+- `.claude/skills/` — project-local skills, run as slash commands (`/architect`, `/kickoff`, and others). `.claude/agents/` holds the loop-engineering agents (`principal-engineer` orchestrates `java-engineer`, `frontend-engineer`, `auditor`, `tester`).
+- `docs/specs/` — build specs with numbered acceptance criteria (`AC-n`), one per phase unit, written by `/architect`. `guides/` — step-by-step guides per part. `reports/` — numbered audit reports from `/code-audit`.
 
-Current state: `db/migration/V1__init.sql` holds the 39 tables of schema v4.1, and every table except `shedlock` has a JPA entity and its enums. The base is the request ID filter, RFC 7807 error handling and a deny-by-default security filter chain. The backend features so far are staff sign-in (Phase 0 Part 3a, `auth/`: cookie JWT sessions, CSRF, the sign-in lock and rate limit, role hierarchy and the `CurrentStaff` branch helper), the email outbox (Part 4a, `notifications/`) and passwords (Part 4b: forgot password, set password and the first Super Admin command). No other backend feature exists yet. The frontend has working staff sign-in with the `proxy.ts` route guard, plus the guest and staff pages from the mockups, homepage included. Forgot password and set password call the backend too (Part 4c). Apart from sign-in and these two, the pages call no endpoint: they use sample data. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
+Current state: `db/migration/V1__init.sql` holds the 39 tables of schema v4.1 (`V2` adds `employees.first_failed_login_at`), and every table except `shedlock` has a JPA entity and its enums. Built so far:
+
+- Phase 0 (all but Part 5 staging, deferred): request ID filter, RFC 7807 errors, deny-by-default security; staff sign-in (`auth/`: cookie JWT sessions, CSRF, sign-in lock and rate limit, role hierarchy, `CurrentStaff`); email outbox (`notifications/`); forgot/set password and the first Super Admin command.
+- Phase 1a Search and price (`docs/specs/01-search-and-price.md`): branches, room types, inventory job and availability/quote (`branches/`, `rooms/`, `availability/`); frontend search bar, `/rooms`, room page and homepage carousels read the API.
+- Phase 1b Booking without a card (`docs/specs/02-booking-without-card.md`, six parts): Part 1 legal documents (`admin/LegalDocumentController`) and Part 2 checkout intents and email codes (`reservations/`, `auth/EmailCodeService`) are merged. Part 3, verify and hand-off, is next.
+
+Other staff and guest pages still use sample data. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
 
 ## Commands
 
@@ -38,10 +45,10 @@ Configuration: `application.yaml` reads everything from environment variables. I
 
 - Install: `pnpm install` (the repo pins `pnpm@12.16.1` via `packageManager`)
 - Dev server: `pnpm dev` (http://localhost:3000)
-- Production build: `pnpm build`
+- Production build: `pnpm build` (needs internet access to download the fonts). Node 24 (`.nvmrc`)
 - Lint: `pnpm lint`
 
-- E2E tests: `pnpm test:e2e` (Playwright, `e2e/`). Run by hand. The page specs need no backend; `session.spec.ts` needs the backend on :8081, the test accounts from `guides/02-phase-0-part-3c-guide.md` and `E2E_PASSWORD`.
+- E2E tests: `pnpm test:e2e` (Playwright, `e2e/`). Run by hand. One spec: `pnpm exec playwright test e2e/<name>.spec.ts`. `auth-pages`, `staff-pages` and `manager-admin-pages` need no backend: they mock `/api/v1/**` with `page.route`, and the staff ones set a dummy access cookie to pass `proxy.ts`. `guest-pages` and `booking-pages` need the backend on :8081 with the dev demo data. `session.spec.ts` also needs the test accounts from `guides/02-phase-0-part-3c-guide.md` and `E2E_PASSWORD`. The legal specs pick a backend state and skip otherwise: `legal-pages` needs it up with the seed, `legal-unpublished` up with no legal versions, `legal-down` stopped.
 
 There is no unit test command yet: the docs mention Vitest, but it is not installed.
 
@@ -79,8 +86,8 @@ Which package owns which table is listed in `context/architecture.md`. Features 
 - Statuses and types are stored as text with CHECK constraints, so map Java enums with `@Enumerated(EnumType.STRING)`, never ordinal or database enums.
 - Concurrency-sensitive state (inventory per night, reservation overlap) is guarded in SQL (guarded update, exclusion constraint). Do not replace those with application-level checks.
 - Cross-cutting pieces in place: the RFC 7807 exception handler with stable error codes (`exceptions/`), the request-ID filter feeding the logs (`config/RequestIdFilter`), the injected `Clock` (`config/TimeConfig`), a deny-by-default security filter chain with cookie JWT auth and the CSRF cookie (`security/SecurityConfig`), and branch rules for services (`security/CurrentStaff`).
-- Dependencies present: JPA, Flyway (Postgres), Redis, Mail, Security, Thymeleaf (email templates), Validation, Web MVC, Lombok, jjwt, MapStruct, springdoc, Bucket4j, Caffeine. Also in `pom.xml`, not used by code yet: Stripe, Cloudinary, Resilience4j, ShedLock, Sentry, AspectJ starter.
-- Config properties live under `app.*` in `application.yaml` (`app.jwt`, `app.cookie`, `app.client-ip`, `app.stripe`, `app.cloudinary`, `app.mail`); bind them with `@ConfigurationProperties` rather than scattered `@Value`.
+- Dependencies present: JPA, Flyway (Postgres), Redis, Mail, Security, Thymeleaf (email templates), Validation, Web MVC, Lombok, jjwt, MapStruct, springdoc, Bucket4j, Caffeine, ShedLock (scheduled jobs use `@SchedulerLock`, set up in `config/SchedulingConfig`). Also in `pom.xml`, not used by code yet: Stripe, Cloudinary, Resilience4j, Sentry, AspectJ starter.
+- Config properties live under `app.*` in `application.yaml` (`app.jwt`, `app.cookie`, `app.auth`, `app.client-ip`, `app.availability`, `app.booking`, `app.stripe`, `app.cloudinary`, `app.mail`); bind them with `@ConfigurationProperties` rather than scattered `@Value`.
 - Tests: `TestcontainersConfiguration` provides Postgres and Redis containers; reuse it for integration tests instead of an in-memory database.
 
 ### Access control
@@ -130,7 +137,7 @@ Full rules are in `context/ai-workflow-rules.md`. The ones that matter most day 
 - Source of truth is `Esplenin_Hotel_Project_Docs_v0.4.docx` (root); the `context/` files summarize it. When sources disagree: numbers and limits come from S08, behavior and permissions from S02 then S03 then S08 rules, pages from S04, technology from S05, tables from the schema file. S02 is the scope contract, so update it before changing scope.
 - Start a session by reading `context/progress-tracker.md`. Build order follows S14 phases (Phase 0 Foundation first; core booking flow before cache, rate limiting, NGINX and monitoring).
 - A unit is done only when its `Must` cases in `context/test-cases.md` pass, access rules are checked for every role and branch, audit entries and translatable texts exist, and the tracker is updated. Run `./mvnw verify` (backend) and `pnpm build` plus `pnpm lint` (frontend).
-- Project skills in `.claude/skills/<name>/SKILL.md` (`/architect`, `/migrate`, `/trace`, `/review`, `/docs-sync`, and others) define the session routine. They run as slash commands.
+- Project skills in `.claude/skills/<name>/SKILL.md` define the session routine: `/scope` (what to build, `docs/scope/`) → `/architect` (spec in `docs/specs/`) → `/develop` → `/check verify` (drives the app against the spec's ACs) → `/check review` (fresh-model review, `docs/reviews/`). `/code-audit` writes numbered reports to `reports/`. Also `/migrate`, `/trace`, `/test`, `/docs-sync`, `/recover`, `/commit`, and others. They run as slash commands.
 - One feature per branch; for cross-repo features use the same branch name in both repos and merge the backend first. PRs list the S02 scope numbers they cover.
 
 - Work on one feature unit at a time. Split changes that mix backend and frontend, migrations and business logic, or payments and UI.
