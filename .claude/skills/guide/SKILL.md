@@ -11,7 +11,7 @@ Run it after `/architect` has settled the plan and before you build.
 
 - It does not create, edit, or delete any project file. Code appears in the chat as examples only.
 - It does not make design decisions. If the task still needs decisions, it sends you to `/architect`.
-- It does not review or test code. That is for `/review` and `/test`.
+- It does not review or test code. That is for `/check review` and `/test`.
 
 ## How to Invoke
 
@@ -77,7 +77,7 @@ Why: [One or two sentences.]
 [Two or three concrete checks: a request to send, a result to expect, a test to run.]
 
 ### Next
-[The next skill or step: usually `/test`, then `/review`.]
+[The next skill or step: usually `/test`, then `/check review`.]
 ````
 
 ## Writing Rules
