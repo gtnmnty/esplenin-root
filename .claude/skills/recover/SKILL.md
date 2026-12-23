@@ -1,23 +1,36 @@
 ---
 name: recover
-description: When something goes wrong during a build, diagnose what type of failure it is before deciding how to respond. Targeted fix, hard reset, or full rethink — the right response depends on the right diagnosis.
+description: When something is failing, throwing, or behaving wrong, diagnose what type of failure it is before responding. Targeted fix with a reproduced root cause and a regression test, hard reset, or full rethink. The right response depends on the right diagnosis.
 ---
 
 Not every problem is a bug. Not every bug needs debugging.
 
-When something goes wrong with AI-assisted development, the instinct is to keep prompting — describe the problem, ask for a fix, get another broken version, describe that problem, ask for another fix. The session gets longer. The context gets polluted. The code gets worse.
+When something goes wrong with AI-assisted development, the instinct is to keep prompting: describe the problem, ask for a fix, get another broken version, ask again. The session gets longer. The context gets polluted. The code gets worse.
 
-The problem is not the code. The problem is not knowing what type of failure you are dealing with.
+The problem is not knowing what type of failure you are dealing with. This skill diagnoses the failure first, then prescribes the response. Those are two separate steps and they cannot be swapped.
 
-This skill diagnoses the failure first. Then it prescribes the right response. Those are two separate steps and they cannot be swapped.
+Run it anytime something is failing, throwing, or behaving wrong, whether or not a feature is mid-build.
+
+## What This Skill Does Not Do
+
+- It does not change code before the root cause is stated and the developer confirms the fix.
+- It does not write the regression test itself. It hands the test to `/test`.
+- It does not weaken or delete an existing test to make a failure go away.
+- It does not keep trying fixes after two wrong diagnoses. It re-classifies the failure.
+
+## How to Invoke
+
+```
+/recover [short description of the problem]
+```
+
+If no description is given, start at Step 1.
 
 ---
 
 ## Step 1 — Describe What Went Wrong
 
-The developer describes the problem. The skill listens before doing anything else.
-
-Ask:
+Listen before doing anything else. Ask:
 
 ```
 Describe what is wrong. Be specific:
@@ -26,68 +39,51 @@ Describe what is wrong. Be specific:
 - How many times have you tried to fix it already?
 ```
 
-Read the answer carefully. The number of fix attempts is important — it tells you whether this is a fresh problem or a session that has already gone wrong.
+The number of fix attempts matters. It tells you whether this is a fresh problem or a session that has already gone wrong.
 
 ---
 
 ## Step 2 — Identify the Failure Mode
 
-Based on the description, determine which of three failure modes this is.
-
 ### Failure Mode 1 — A specific thing is broken
 
 **Signs:**
-
-- The problem is isolated — one component, one function, one route
-- The rest of the project works correctly
+- The problem is isolated: one component, one function, one route
+- The rest of the project works
 - This is the first or second attempt at fixing it
-- The error message or wrong behaviour is clear and specific
+- The error or wrong behaviour is clear and specific
 
-**What it means:**
-This is a normal bug. It has a root cause that can be found and fixed precisely.
-
-**Response:** Targeted fix — go to Step 3A.
-
----
+**It means:** a normal bug with a root cause that can be found and fixed precisely.
+**Response:** targeted fix, Step 3A.
 
 ### Failure Mode 2 — The session has gone wrong
 
 **Signs:**
-
-- Multiple fix attempts have made things worse or created new problems
-- The code has become tangled — fixes are patching fixes
-- Context in this session is full of failed attempts
+- Multiple fix attempts made things worse or created new problems
+- Fixes are patching fixes
+- The session is full of failed attempts
 - It is no longer clear what the original problem was
 
-**What it means:**
-The session is polluted. More prompting will not help — it will compound the damage. The feature needs to be rebuilt in a clean context, not patched further.
-
-**Response:** Hard reset — go to Step 3B.
-
----
+**It means:** the context is polluted. More prompting compounds the damage. The feature needs rebuilding in a clean context.
+**Response:** hard reset, Step 3B.
 
 ### Failure Mode 3 — The foundation is wrong
 
 **Signs:**
-
 - The code runs but produces fundamentally wrong behaviour
-- Claude has been confidently building something that misunderstands a core requirement, library API, or architectural pattern
-- The problem is not a bug in the implementation — the implementation itself is wrong
-- Fixing individual pieces will not help because the approach is incorrect
+- The build confidently misunderstands a core requirement, library API, or architectural pattern
+- The implementation itself is wrong, not just buggy
+- Fixing pieces will not help because the approach is incorrect
 
-**What it means:**
-This is not a debugging problem. The approach needs to be reconsidered before any code is written. More implementation in the wrong direction makes things harder to untangle.
+**It means:** this is not a debugging problem. The approach must be reconsidered before more code is written.
+**Response:** rethink, Step 3C.
 
-**Response:** Rethink — go to Step 3C.
-
----
-
-Tell the developer which failure mode this is before proceeding:
+Tell the developer which mode it is before proceeding:
 
 ```
 This looks like Failure Mode [1/2/3] — [name].
 
-[One sentence explaining why you identified it this way.]
+[One sentence explaining why.]
 
 Here is how we handle this:
 ```
@@ -96,49 +92,65 @@ Here is how we handle this:
 
 ## Step 3A — Targeted Fix
 
-For Failure Mode 1.
+For Failure Mode 1. Work in this order. Do not skip ahead.
 
-### Diagnose before touching code
+### 1. Reproduce it
 
-Ask the developer to share:
+Get the exact error message or wrong behaviour, the file or function where it happens, and the steps or input that trigger it. Reproduce it by running the failing command, request, or test. If it cannot be reproduced, say so. Do not guess a fix for a problem you cannot see.
 
-- The exact error message or wrong behaviour
-- The specific file or function where it happens
-- What the code is supposed to do versus what it actually does
+### 2. Narrow it
 
-Read the relevant code. Do not read the entire codebase — only what is directly relevant to the problem.
+Read only the code that is directly relevant. Find the smallest input, the last working version, or the first point where the actual value differs from the expected one. Use `git log` and `git diff` to see what changed recently.
 
-### Find the root cause
+### 3. Form and test hypotheses
 
-Identify the root cause before suggesting any fix. A root cause is the actual reason the problem exists — not a symptom of it.
+State one hypothesis at a time, and the evidence that would prove or disprove it. Check the evidence. Do not stack guesses.
 
-State the root cause clearly:
+### 4. State the root cause
+
+A root cause is the actual reason the problem exists, not a symptom of it.
 
 ```
 Root cause: [specific explanation of why this is happening]
 
 This is different from the symptom because: [explanation]
+
+Evidence: [file:line, log output, or test result]
 ```
 
-### Suggest a precise fix
+### 5. Propose the fix
 
 Describe the fix that addresses the root cause. Not a workaround. Not a patch on top of broken code.
 
 ```
 Fix: [what needs to change and why]
 
-This will resolve the root cause because: [explanation]
+This resolves the root cause because: [explanation]
+
+Other places with the same flaw: [file:line, or "none found"]
 ```
 
-Wait for the developer to confirm before making any changes.
+Wait for the developer to confirm before changing anything.
+
+### 6. Prove it and lock it in
+
+After the fix, rerun the reproduction. Then hand a regression test to `/test`:
+
+```
+Regression test needed for /test:
+- Behavior that broke: [description]
+- Input or steps that triggered it: [description]
+- Expected result: [description]
+- Scope item or case ID it belongs to: [number or "none"]
+```
+
+A bug fixed without a test comes back.
 
 ### If the fix does not work
 
-If the suggested fix does not resolve the problem — stop. Do not suggest another fix immediately.
+Stop. Do not suggest another fix immediately. The root cause diagnosis was probably wrong, so diagnose again from Step 1 of 3A.
 
-Re-examine the root cause diagnosis. If the fix did not work, the root cause was probably wrong. Diagnose again from the beginning before trying again.
-
-If two root cause diagnoses have both been wrong — this may actually be Failure Mode 2 or 3. Re-evaluate.
+If two diagnoses have both been wrong, this is probably Failure Mode 2 or 3. Re-evaluate and say so.
 
 ---
 
@@ -146,33 +158,22 @@ If two root cause diagnoses have both been wrong — this may actually be Failur
 
 For Failure Mode 2.
 
-### Acknowledge the situation honestly
-
 ```
 This session has gone too far in the wrong direction
 to recover by patching. The right move is a clean start.
 
-This is not a failure — it is the correct response
+This is not a failure. It is the correct response
 to a polluted context. A fresh session with clear intent
 will be faster than continuing here.
 ```
 
-### Save what is worth keeping
-
-Before the session ends, extract anything valuable from the current state:
-
-- What was the original feature supposed to do?
-- What parts of the current implementation, if any, are actually correct?
-- What has been learned about what does not work?
-- What should the next session avoid?
-
-Write this as a brief reset note:
+Before the session ends, extract what is worth keeping: what the feature was supposed to do, which parts of the current code are actually correct, what was learned about what does not work, and what the next session should avoid.
 
 ```
 ## Reset Note — [Feature Name]
 
 ### What we were building
-[Original feature description]
+[Original feature description, with the spec file if one exists]
 
 ### What went wrong
 [Honest summary of how the session went off track]
@@ -181,22 +182,18 @@ Write this as a brief reset note:
 [Specific approaches or patterns that did not work]
 
 ### Starting point for next session
-[Where to begin fresh — what to keep, what to discard]
+[Where to begin fresh: what to keep, what to discard]
 ```
 
-### Instruct the developer
+Next steps for the developer:
 
-```
-Next steps:
-
-1. Save this reset note somewhere accessible
+1. Save the reset note, or run `/remember save`
 2. End this session completely
 3. Start a fresh session
-4. Begin with /remember restore if memory exists
-5. Approach [feature name] again with the reset note as context
+4. Run `/remember restore` if a memory file exists
+5. Approach the feature again with the reset note as context
 
 Do not continue in this session.
-```
 
 ---
 
@@ -206,10 +203,8 @@ For Failure Mode 3.
 
 ### Name the wrong assumption
 
-The foundation being wrong means something was assumed that should not have been. Find it.
-
 ```
-The core issue is not a bug — it is a wrong assumption:
+The core issue is not a bug. It is a wrong assumption:
 
 Assumed: [what was assumed]
 Reality: [what is actually true]
@@ -220,8 +215,6 @@ by patching. The approach needs to change.
 
 ### Propose the correct approach
 
-Based on the correct understanding, describe what the approach should have been:
-
 ```
 Correct approach: [description]
 
@@ -231,15 +224,17 @@ What needs to be discarded: [what cannot be salvaged]
 What can be kept: [what is still valid]
 ```
 
+If the wrong assumption lives in a spec in `docs/specs/`, say which one and send the developer to `/architect` to revise it. Do not rebuild on a spec that is wrong.
+
 ### Do not start rebuilding immediately
 
-A rethink needs the developer to understand and agree before any code changes. Present the analysis and wait for confirmation.
+Present the analysis and wait for confirmation.
 
 ```
 Does this diagnosis match your understanding?
 
-If yes — we can start fresh with the correct approach.
-If no — tell me what I am getting wrong.
+If yes, we can start fresh with the correct approach.
+If no, tell me what I am getting wrong.
 ```
 
 Only after the developer confirms does any rebuilding begin.
@@ -250,4 +245,4 @@ Only after the developer confirms does any rebuilding begin.
 
 The worst thing you can do when something is broken is keep doing the same thing faster.
 
-Diagnose first. Respond correctly. Different failures need different responses — and knowing which failure you are dealing with is more than half the solution.
+Diagnose first. Respond correctly. Reproduce before you theorize, find the root cause before you fix, and leave a test behind so it stays fixed.

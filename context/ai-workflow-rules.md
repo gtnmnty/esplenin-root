@@ -69,17 +69,19 @@ When behavior changes, the project documentation and the schema file must be upd
 4. Access rules checked for every role and branch
 5. Audit log entries, error states, empty states and translatable texts are in place
 6. `progress-tracker.md` reflects the completed work
-7. Run `/review` before moving on, and `/audit` when a feature area is complete
+7. Run `/review` before moving on, and `/code-audit` when a feature area is complete
 8. Run `/trace` to confirm every claimed S02 scope item has code and tests, and `/i18n-check` for any UI, email, or error text change
 9. Run `/docs-sync` after the change so `progress-tracker.md` and the context files match the code
 
 ## Session Routine
 
-- Start: read `progress-tracker.md`; for a fresh project, run `/kickoff`
-- New feature: run `/architect` to settle the decisions and plan, then `/guide` to learn how to build each step. Read `ui-context.md` first for UI work
+- Start: read `progress-tracker.md`; for a fresh project, run `/context` to fill the context files, then `/kickoff`
+- Plan what to build: run `/scope` to keep `docs/scope/` current and queue the next feature
+- New feature: run `/architect` to settle the decisions and write the spec in `docs/specs/`, then `/develop` to build it, or `/guide` to learn how to build each step. Read `ui-context.md` first for UI work
 - Database changes: run `/migrate new` to draft, then `/migrate check` before merging
-- After building: run `/trace` (scope coverage), `/test` (tests), then `/review` (diff bugs)
-- Feature area complete: run `/audit`
+- After building: run `/check verify` (drives the app against the spec's acceptance criteria), `/trace` (scope coverage), `/test` (tests), then `/review` (diff bugs)
+- Before a PR: run `/check review` for a code review by a model that did not write the code (findings in `docs/reviews/`)
+- Feature area complete: run `/code-audit`
 - UI work: run `/imprint` after each component so it saves its patterns to `ui-registry.md`
 - Something breaks: run `/recover` to diagnose the failure type before fixing
 - Session start and end: run `/remember restore` at the start and `/remember save` at the end

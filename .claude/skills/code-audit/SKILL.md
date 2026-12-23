@@ -1,14 +1,16 @@
 ---
-name: audit
-description: Read-only code audit of a feature's source folder covering security, data leaks, functionality, maintainability, and readability. Saves a severity-ranked, numbered Markdown report to the reports folder, named after the feature. Use when the developer runs /audit or asks for a code, security, or quality audit.
+name: code-audit
+description: Read-only code audit of a feature's source folder covering security, data leaks, functionality, maintainability, and readability. Saves a severity-ranked, numbered Markdown report to the reports folder, named after the feature. Use when the developer runs /code-audit or asks for a code, security, or quality audit.
 ---
 
 An audit finds real problems in real code. It never changes the code it audits, and it never guesses.
 
+This skill audits code. To create the project's context files, use `/context`.
+
 ## How to Invoke
 
 ```
-/audit [SOURCE_FOLDER] [FEATURE_NAME]
+/code-audit [SOURCE_FOLDER] [FEATURE_NAME]
 ```
 
 - `SOURCE_FOLDER` — the folder to audit. Required. If missing, ask for it.

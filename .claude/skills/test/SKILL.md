@@ -5,7 +5,7 @@ description: Write and run tests for a feature so every scope item, critical sce
 
 A feature without tests works until the next change. This skill turns the plan and the scope into tests that prove the feature is correct, and shows what is still unproven.
 
-Run it after building a feature and before `/review`.
+Run it after building a feature and before `/check review`.
 
 ## What This Skill Does Not Do
 
@@ -141,7 +141,7 @@ Wait for the developer to:
 
 - Ask you to fix a specific bug
 - Tell you a failing test is wrong or out of scope
-- Confirm the feature is covered and ready for `/review`
+- Confirm the feature is covered and ready for `/check review`
 
 ## The Standard
 

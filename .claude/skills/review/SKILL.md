@@ -1,105 +1,142 @@
 ---
 name: review
-description: Read-only review of the current branch's changes against main for correctness bugs, broken business rules, and access-control gaps. Reports severity-ranked, evidence-based findings. Never fixes. Run after /test and before /ship.
+description: After building a feature, verify it matches what was planned, respects the system architecture and design standards, and is ready for production. Reports issues clearly so the developer decides what to fix.
 ---
 
-A review catches what tests miss: wrong logic, unhandled cases, and rules broken in code that the tests never reached. It looks at the change, not the whole feature. For a whole feature area, use `/audit`.
+Building is not done when the code runs. It is done when the code is correct.
+
+AI moves fast. Fast means things get built that work on the surface but drift from the architecture, violate the design system, or miss edge cases that matter. This skill catches those things before they compound into bigger problems.
+
+Run this after every feature. Before you move on.
 
 ## What This Skill Does Not Do
 
-- It never edits code, tests, or documents.
-- It does not re-audit untouched code. Scope is the diff on this branch.
-- It does not decide whether a finding is acceptable. It reports it.
-
-## How to Invoke
-
-```
-/review
-/review [branch or path]
-```
-
-If no target is given, review `git diff main` in the current repository. Run it per repository: the backend (`hotel-reservation/`) and frontend (`frontend/`) are separate git repos.
+It does not fix anything. It reports what it finds and lets the developer decide what matters and what to do about it. Fixing without understanding is how problems get buried, not solved.
 
 ---
 
-## Step 1 — Read the Rules
+## Step 1 — Understand What Should Have Been Built
 
-Read `architecture.md` (invariants, auth model) and `code-standards.md` (layering, error format, validation rules). These are the standards the diff is checked against.
+Before reviewing anything, establish the benchmark.
 
-## Step 2 — Read the Change
+Read in this order:
 
-Run read-only commands: `git diff main --stat`, `git diff main`, `git log main..HEAD`. Read each changed file in full, not only the hunks, so the surrounding code is clear.
+- The implementation plan from `/architect` if one exists
+- The feature description or task that was given
+- Any relevant context files — architecture boundaries, code standards, design rules
 
-Stop and say so if there is no diff against `main`.
+If no plan exists, ask the developer to describe what the feature was supposed to do before reviewing. You cannot verify correctness without knowing what correct looks like.
 
-## Step 3 — Check
+---
 
-**Correctness**
-- Logic errors, off-by-one, wrong comparisons, inverted conditions
-- Unhandled null, empty, or error results
-- Money and dates: integer minor units, branch timezone, UTC timestamps (invariant 8)
-- Missing `@Transactional` boundaries where several writes must succeed or fail together
+## Step 2 — Review in Three Layers
 
-**Business rules**
-- Each change against the invariants in `architecture.md`, especially: overbooking, reservations and payments never deleted, server-side price and refund calculation, webhook idempotency
+### Layer 1 — Does it match the plan?
 
-**Access control**
-- Every new or changed endpoint or service method enforces role and branch
-- Ownership is checked before any mutation
-- The client is never trusted for prices, totals, or refund amounts
+Compare what was built against what was planned.
 
-**Standards**
-- Layering: controller → service → repository; no entities returned from the API
-- Errors go through the one exception handler with stable codes
-- Input is validated at the edge
+Check:
 
-**Tests**
-- New behavior has a test. If the diff adds a rule with no test, report it as a gap (point to `/test`)
+- Every part of the feature description — is it all there?
+- The decisions made during planning — are they reflected in the code?
+- The scope — did the implementation stay within bounds or add things that were not asked for?
 
-## Step 4 — Verify Each Finding
+Flag anything that was planned but missing. Flag anything that was built but not planned.
 
-Before recording a finding, confirm:
+### Layer 2 — Does it respect the system?
 
-- You read the exact lines and the line numbers are right.
-- The problem is real in context. A check may exist in another layer; if you cannot confirm, mark it `Unconfirmed`.
-- It is not a duplicate. Merge repeats into one finding with every location.
+This is where AI drift most commonly happens. The feature works, but it violates rules that the project depends on.
 
-Drop anything that fails these checks.
+Check:
 
-## Step 5 — Report
+- **Architecture boundaries** — does code in the right place own the right responsibilities? No UI logic in API routes. No DB calls in components. Whatever the project's boundaries are — are they respected?
+- **Design system** — are the correct tokens, classes, and patterns used? Any hardcoded values that should be variables? Any raw color classes that should use the design system?
+- **Code standards** — naming conventions, file organisation, TypeScript strictness, error handling patterns — do they match what the project established?
+- **Existing patterns** — does this feature introduce a new pattern when an existing one should have been used?
+
+### Layer 3 — Is it production ready?
+
+Check:
+
+- Error handling — what happens when things go wrong? Are errors caught and handled or does the feature silently fail?
+- Edge cases — empty states, loading states, missing data — are these handled?
+- Console errors — any errors or warnings in the browser or terminal?
+- Obvious bugs — anything that would clearly break for a real user?
+
+---
+
+## Step 3 — Report What You Found
+
+After completing all three layers, produce a clear report. Do not bury issues. Do not soften them. Report honestly so the developer can make informed decisions.
 
 ```
-## Review — [Branch]
+## Review — [Feature Name]
 
-Compared: main...[branch], [n] files changed
+### Layer 1 — Plan alignment
+[PASS / ISSUES FOUND]
+[List any gaps between what was planned and what was built]
 
-### Findings
-| ID | Severity | Location | Problem | Status |
-| --- | --- | --- | --- | --- |
-| C-1 / H-1 / M-1 / L-1 | Critical / High / Medium / Low | path:lines | [short problem] | Confirmed / Unconfirmed |
+### Layer 2 — System integrity
+[PASS / ISSUES FOUND]
+[List any architecture, design, or code standard violations]
 
-### Details
-[One block per finding: what is wrong, why it matters, the evidence, and the smallest fix as a note. No full rewrites.]
-
-### Gaps
-[Changed behavior with no test]
+### Layer 3 — Production readiness
+[PASS / ISSUES FOUND]
+[List any error handling gaps, edge cases, or obvious bugs]
 
 ### Summary
-[n] findings: [n] Critical, [n] High, [n] Medium, [n] Low. [n] Unconfirmed.
+[X] issues found across [Y] layers.
+
+[If no issues: "No issues found. This feature is ready to ship."]
+[If issues: "Resolve the above before moving to the next feature."]
 ```
 
-Severity:
-- **Critical** — wrong money, double booking, access bypass, data loss
-- **High** — a business rule or invariant broken in a normal path
-- **Medium** — wrong behavior in an edge case or a missing error path
-- **Low** — naming, dead code, minor clarity
+---
 
-If there are no findings, say: "No issues found on this branch."
+## Step 4 — Let the Developer Decide
 
-## Step 6 — Let the Developer Decide
+After presenting the report, stop. Do not start fixing. Do not suggest fixes unless the developer asks.
 
-Stop after the report. Do not fix anything. Wait for the developer to ask for a specific fix or accept the findings.
+Wait for the developer to:
+
+- Ask you to fix a specific issue
+- Tell you an issue is intentional and can be ignored
+- Confirm everything is resolved and ready to move on
+
+The developer owns the quality decision. You inform it.
+
+---
+
+## Severity Guide
+
+Not all issues are equal. Use this to help the developer prioritise:
+
+**Critical — fix before moving on**
+
+- Architecture boundary violations that will break future features
+- Missing error handling that causes silent failures
+- Functionality that was planned but completely missing
+
+**Important — fix soon**
+
+- Design system drift that will cause UI inconsistency
+- Code standard violations that will compound across the codebase
+- Edge cases that a real user will encounter
+
+**Minor — fix when convenient**
+
+- Naming inconsistencies that do not affect behaviour
+- Missing optimisations
+- Style issues that do not affect the design system
+
+Label each issue with its severity so the developer can triage quickly.
+
+---
 
 ## The Standard
 
-A review that finds nothing real is better than one that invents problems. Every finding points to a line, and every line reported is something the developer can check in a minute.
+The question this skill answers is not "does it work?"
+
+The question is "is it correct?"
+
+Working and correct are not the same thing. A feature can work today and break the project tomorrow. Review exists to catch the difference.

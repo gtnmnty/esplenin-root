@@ -5,7 +5,7 @@ description: Map a finished feature to the scope items it claims to cover. Shows
 
 Scope is the contract. A feature can be "done" and still skip half of what it promised, or quietly add something nobody asked for. This skill checks the code against the contract, item by item.
 
-Run it after building a feature, before `/test` and `/review`.
+Run it after building a feature, before `/test` and `/check review`.
 
 ## What This Skill Does Not Do
 

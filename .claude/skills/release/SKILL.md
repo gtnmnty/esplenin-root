@@ -35,7 +35,7 @@ Mark each item **PASS**, **FAIL**, or **UNKNOWN**. UNKNOWN is never treated as P
 **Code**
 - The release branch is `main` (or the tagged commit) and the working tree is clean
 - CI is green for the exact commit (check with the CI tool if available, otherwise ask)
-- `/review` and `/audit` were run for the features in this release, with no open Critical or High issues
+- `/check review` and `/code-audit` were run for the features in this release, with no open Critical or High issues
 - Coverage targets from `code-standards.md` are met
 
 **Test cases**
