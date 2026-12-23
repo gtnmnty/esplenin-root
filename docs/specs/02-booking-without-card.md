@@ -175,7 +175,7 @@ Part 2, create intent and code:
 - **AC-14**: The checks run in this order and only the first problem is returned: input, stay rules, availability, payment option, outstanding balance, unpaid limit, legal versions.
 - **AC-15**: The same `Idempotency-Key` and email return the first intent and send no second code. The same key with another email returns 409 `IDEMPOTENCY_KEY_REUSED`.
 - **AC-16**: The fourth create for one email in 15 minutes, or the eleventh from one IP, returns 429 with `Retry-After`. The numbers come from settings.
-- **AC-17**: The code is 6 digits and stored only as a keyed hash. No code appears in a log.
+- **AC-17**: The code is 6 digits. `guest_tokens` stores only a keyed hash. The raw code exists only in the code email: it sits in `email_outbox.params` until the email is sent, replaced or given up, as reset links do (owner, 2026-12-23). No code appears in a log.
 - **AC-18**: A new code revokes the old one. The fourth code for an intent within 15 minutes returns 429, and one more is allowed after the window.
 - **AC-19**: A new code or a verify on an intent older than 24 hours returns 410 `CHECKOUT_EXPIRED`. An unknown intent returns 404.
 - **AC-20**: The hourly job deletes intents completed more than 1 hour ago or created more than 24 hours ago, with their codes. It leaves younger intents and all reservations.
