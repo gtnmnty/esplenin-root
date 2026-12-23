@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is merged (2026-12-20), and Part 2, create intent and code, is next. Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is merged (2026-12-20), Part 2, create intent and code, is merged (2026-12-23), and Part 3, verify and hand-off, is next. Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
-- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card.md` (six parts; Part 1, legal documents, is first; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card.md` (six parts; Parts 1 and 2 are merged, Part 3 is next; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -141,13 +141,18 @@ Update this file after every meaningful implementation change.
   - `/legal/[doc]` reads the API: an unknown document is a 404, and a backend that is down or fails shows the retry state. The legal text and versions are gone from the frontend messages
   - Built through the loop-engineering workflow (`.claude/agents/`): auditor and principal review found no Critical, High or Medium issue. `./mvnw verify` 328 of 328, and CI passed on #42. Against a throwaway backend the full Playwright suite passed (82 tests) except the backend-down spec, which now skips when the backend is up (#32). TC-007-03 to TC-007-13 are passing (TC-007-13 by hand)
   - Checked by hand on a throwaway database: timeout (retry state after 5 seconds), recovery with "Try again", a 500 for a bad row (only that document shows the retry state), and the app refusing to start with a bad row
-  - Step 6 (2026-12-20), legal text `1.0`: A.1 filled the owner's answers into the draft (root PR #48). A.2 shows a "not published yet" notice instead of a 404 when a document has no current version (frontend PR #34). A.3 added the Before production gates (root PR #49). B built `1.0.en.json` for the three documents and seeded them for dev and staging (backend branch `feature/3-legal-text-1-0`, frontend branch `fix/3-legal-specs-1-0`, not merged yet). `./mvnw verify` 335 of 335 before the last test rename; against a seeded backend the legal specs pass 8 and the privacy retention table renders in the browser
+  - Step 6 (2026-12-20), legal text `1.0`: A.1 filled the owner's answers into the draft (root PR #48). A.2 shows a "not published yet" notice instead of a 404 when a document has no current version (frontend PR #34). A.3 added the Before production gates (root PR #49). B built `1.0.en.json` for the three documents and seeded them for dev and staging (backend PR #44, frontend PR #35, both merged). `./mvnw verify` 335 of 335 before the last test rename; against a seeded backend the legal specs pass 8 and the privacy retention table renders in the browser
+
+- Phase 1b Part 2, create intent and code (2026-12-23), merged (backend PR #45, branch `feature/6-checkout-intent-code`); CI passed. Spec: `docs/specs/02-booking-without-card.md` (AC-6 to AC-20). Backend only:
+  - `reservations/`: create a checkout intent (frozen server price, 24-hour life, `Idempotency-Key`), new code, the per-email and per-IP create limits, and the hourly `CheckoutIntentCleanupJob`. Checks run in the AC-14 order. `auth/EmailCodeService` issues the 6-digit code (keyed hash in `guest_tokens`, key `BOOKING_CODE_SECRET`) and queues the `booking-code` email. `billing/OutstandingBalanceService` serves the balance check. Settings live under `app.booking`. `RateLimitBuckets` moved from `auth/` to `config/`
+  - Audit `reports/10-phase-1b-part-2-audit.md`: no Critical, High or Medium. L-1 closed by the owner rewording AC-17 (the raw code may sit in `email_outbox.params` until the email leaves; see Before production). L-2 to L-4 fixed: `verify` returns a `VerifiedCode` that `consume` needs, so Part 3 cannot consume without verifying and `consume` never opens a second connection. `./mvnw.cmd clean verify` 413 of 413
+  - Passing: TC-006-01, -02, -04 to -10, TC-007-18, TC-009-01, -03, -04, -07 to -12. TC-006-03 (Should; also covers the history-link limit of 1e) is not written. TC-009-02, -05 and -06 wait for verify in Part 3
 
 ## Next Up
 
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
   - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`. Built and merged (Parts 1 to 5)
-  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Part 1 is merged (2026-12-20, see Completed). Parts 2 to 6 are not built
+  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Parts 1 and 2 are merged (2026-12-20 and 2026-12-23, see Completed). Parts 3 to 6 are not built
   - 1c Card payment (Scope 8, refund email of 11)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
   - 1e Booking history (Scope 13)
