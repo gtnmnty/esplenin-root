@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is merged (2026-12-20), Part 2, create intent and code, is merged (2026-12-23), and Part 3, verify and hand-off, is built on `feature/6-checkout-verify` (2026-12-24, not merged yet). Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is merged (2026-12-20), Part 2, create intent and code, is merged (2026-12-23), and Part 3, verify and hand-off, is merged (2026-12-24). Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
-- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card/index.md` (six parts; Parts 1 and 2 are merged, Part 3 is built and waits for review and merge, Part 4 manage view is next; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card/index.md` (six parts; Parts 1 to 3 are merged, Part 4 manage view is planned and next; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -148,7 +148,7 @@ Update this file after every meaningful implementation change.
   - Audit `reports/10-phase-1b-part-2-audit.md`: no Critical, High or Medium. L-1 closed by the owner rewording AC-17 (the raw code may sit in `email_outbox.params` until the email leaves; see Before production). L-2 to L-4 fixed: `verify` returns a `VerifiedCode` that `consume` needs, so Part 3 cannot consume without verifying and `consume` never opens a second connection. `./mvnw.cmd clean verify` 413 of 413
   - Passing: TC-006-01, -02, -04 to -10, TC-007-18, TC-009-01, -03, -04, -07 to -12. TC-006-03 (Should; also covers the history-link limit of 1e) is not written. TC-009-02, -05 and -06 wait for verify in Part 3
 
-- Phase 1b Part 3, verify and hand-off (2026-12-24), built on backend branch `feature/6-checkout-verify`, not merged yet. Spec: `docs/specs/02-booking-without-card/index.md` (AC-21 to AC-35). Backend only:
+- Phase 1b Part 3, verify and hand-off (2026-12-24), merged (backend PR #46, branch `feature/6-checkout-verify`). Spec: `docs/specs/02-booking-without-card/index.md` (AC-21 to AC-35). Backend only:
   - `POST /checkout-intents/{id}/verify` (204, no body), `GET /checkout-intents/{id}` (`OPEN` or `COMPLETED` only) and `POST /checkout-intents/{id}/manage-link` (the one-time token). The code is checked outside the booking transaction; inside it a Postgres advisory lock on the email (`pg_advisory_xact_lock(1, hashtext(email))`), the intent read again under the lock, the code used up, the rules checked again, then `ReservationService.createOnline`
   - `availability/AvailabilityService.claimNights`: one guarded update per night in date order. `checkStay` runs the Spec 01 stay checks without the price, so at verify the nights are claimed last, as the spec orders
   - `reservations/ReservationNumbers` (`SecureRandom`, branch date); a clash on `reservations_number_key` retries the whole transaction, up to 5 times. `auth/ManageTokenService` (SHA-256 only; expiry the end of the check-out date plus `app.booking.manage-link-grace`, branch time; the claimed token copies the emailed one's expiry). `admin/MarketingConsentService`, `audit/AuditService.recordGuest`, the `booking-confirmed` email template
@@ -160,7 +160,7 @@ Update this file after every meaningful implementation change.
 
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
   - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`. Built and merged (Parts 1 to 5)
-  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card/index.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Parts 1 and 2 are merged (2026-12-20 and 2026-12-23, see Completed). Parts 3 to 6 are not built
+  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card/index.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Parts 1 to 3 are merged (2026-12-20, 2026-12-23 and 2026-12-24, see Completed). Parts 4 to 6 are not built
   - 1c Card payment (Scope 8, refund email of 11)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
   - 1e Booking history (Scope 13)
@@ -205,7 +205,7 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - It connects as the `retention_job` database role, the only role the triggers let update append-only audit rows. V1 creates the role without a password and without `LOGIN`; giving it a login and grants is an operations step outside the migration, not done yet
   - Other `audit_logs` rows are archived after 1 year, and logs are deleted by Loki (7 and 30 days). Both depend on the logging stack, not on this job
 - **Database backups**: not built. Hourly, kept up to 7 days, with one restore tested. Depends on the staging and production setup (Phase 0 Part 5, deferred)
-- **No parameter values in database logs**: in staging and production (Neon), statement logging must not record bind parameter values. `email_outbox.params` holds raw booking codes and reset links until the email leaves (Spec 02 AC-17, owner 2026-12-23), so logged values would break "tokens never appear in logs". Check the Neon project's logging settings when staging is set up (Phase 0 Part 5)
+- **No parameter values in database logs**: in staging and production (Neon), statement logging must not record bind parameter values. `email_outbox.params` holds raw booking codes, reset links and manage links until the email is sent or given up (Spec 02 AC-17, owner 2026-12-23; AC-35, owner 2026-12-24), so logged values would break "tokens never appear in logs". Check the Neon project's logging settings when staging is set up (Phase 0 Part 5)
 - Open: the phase for each. Ask the owner, because S14 is locked and no document places them
 
 ## Architecture Decisions
@@ -307,6 +307,11 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - Checkout intent cleanup runs hourly, not daily (schema file and privacy draft updated). Reason: abandoned guest details live 24 to 25 hours, not up to 48
   - The confirmed page shows no booking data: it claims the link and redirects to `/manage/[token]?new=1`. In 1b the manage page is view only; Cancel, Pay balance and Invoice say "not available yet", and history and review are hidden
   - Code and confirmation emails use the existing outbox (up to 30 seconds)
+- Phase 1b Part 4 decisions (owner, 2026-12-24, from `/architect`; Spec 02 AC-35 to AC-40 and AC-48):
+  - `GET /manage/booking` reads the token from the `X-Manage-Token` header and returns only the AC-36 fields. Assigned room, stay stage and charges come with the features that create them. Reason: in 1b they would always be empty
+  - A manage link still works after its branch or room type becomes `INACTIVE`. Reason: a closed branch keeps its reservations, and the guest must still see the booking
+  - A missing, empty or malformed token counts as a wrong link: the same 404, and one of the 10 attempts. While an IP is blocked, valid links from it are refused too
+  - The emailed manage link may sit raw in `email_outbox.params` until the email is sent or given up (AC-35 reworded). Reason: the outbox needs the link to write the email, and creating the token at send time adds failure cases to the booking flow. Look at it again in 1d, when the link can cancel a booking
 - Phase 1b Part 1 decisions (owner, 2026-12-20), where Spec 02 is silent:
   - D1: the API names a document by its enum name (`/legal-documents/TERMS_OF_SERVICE`, exact match, anything else is 404). The page slugs stay `terms`, `privacy`, `cancellation`, mapped in one place in the frontend
   - D3: the startup hash check runs before the web server starts listening (a `SmartInitializingSingleton`, changed from an `ApplicationRunner`). Reason: with the runner the port answered for about 170 ms before a bad file stopped the app
