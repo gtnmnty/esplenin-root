@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is merged (2026-12-20), Part 2, create intent and code, is merged (2026-12-23), Part 3, verify and hand-off, is merged (2026-12-24), and Part 4, manage view, is built on `feature/6-manage-view` (2026-12-24, not merged yet). Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is merged (2026-12-20), Part 2, create intent and code, is merged (2026-12-23), Part 3, verify and hand-off, is merged (2026-12-24), and Part 4, manage view, is merged (2026-12-24). Parts 5 and 6 are planned (2026-12-24), not built. Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
-- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card/index.md` (six parts; Parts 1 to 4 are merged, Part 5 manage and confirmed pages is next; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card/index.md` (six parts; Parts 1 to 4 are merged, Part 5 manage and confirmed pages is next; Parts 5 and 6 were planned on 2026-12-24, AC-41 to AC-57; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -169,7 +169,7 @@ Update this file after every meaningful implementation change.
 
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
   - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`. Built and merged (Parts 1 to 5)
-  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card/index.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Parts 1 to 3 are merged (2026-12-20, 2026-12-23 and 2026-12-24, see Completed). Part 4 is built, not merged yet. Parts 5 and 6 are not built
+  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card/index.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Parts 1 to 4 are merged (2026-12-20, 2026-12-23 and 2026-12-24, see Completed). Parts 5 and 6 are planned (Spec 02 revised on 2026-12-24), not built. Part 5 uses branch `feature/6-manage-pages` in both repos, backend first (one line: the emailed link form); Part 6 uses frontend branch `feature/6-book-code-step`
   - 1c Card payment (Scope 8, refund email of 11)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
   - 1e Booking history (Scope 13)
@@ -184,7 +184,9 @@ Update this file after every meaningful implementation change.
 - Legal text, needed before production (not before Phase 1b, since Spec 02): the brackets in `docs/legal-text-draft.md` are filled with the owner's answers (2026-12-20; the company and contact details are made up). Version `1.0` of the three documents, built from it, is loaded by the dev and staging seed (Step 6 B, 2026-12-20). Production refuses bookings (503 `BOOKING_UNAVAILABLE`) until real version rows are loaded, and the production `V3` migration is held by the gates in Before production. The company and contact details are made up and no lawyer has read the text
 - Phase 1b (Spec 02, 2026-12-20):
   - Before Part 2 runs, the owner adds the secret key for the email code hash to the env files
-  - Docs sync after the build: S04 page 4 (balance and limit checks at submit, not on email entry) and page 6 (the confirmed page shows no summary), S08 (booking rate limits, hourly intent cleanup)
+  - Docs sync after the build: S04 page 4 (balance and limit checks at submit, not on email entry; card options off in 1b; the phone hint), page 6 (the confirmed page shows no summary) and page 7 (`/manage#token=`), S08 (booking rate limits, hourly intent cleanup), and `architecture.md` and `code-standards.md` where they name the `/manage` path
+  - History link form (found planning Parts 5 and 6, 2026-12-24): the manage link moved to the fragment so no server logs the token. Decide in 1e whether `/history/[token]` follows
+  - Branch code in the manage response (found planning Parts 5 and 6, 2026-12-24): S04 page 7 wants the Cancel dialog's "check availability" link to open `/rooms` with the branch and guests prefilled, and the response has no branch code. Until 1d decides, the link opens `/rooms` without prefill
   - Until 1d, test bookings never free their rooms: reset the dev database when a branch sells out. A guest who loses both the page and the email has no recovery until staff resend (Phase 2) or booking history (1e)
   - 1c must change the unpaid count to use net paid; in 1b every `PENDING` or `APPROVED` reservation of the email counts
 - S14 in the project documentation still has the old phase lines (the file was locked on 2026-12-13). Phase 1 must add pay after checkout (Scope 9), booking history (13) and paying the balance online (15). Phase 5 must add reviews (18)
@@ -324,6 +326,16 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - A missing, empty or malformed token counts as a wrong link: the same 404, and one of the 10 attempts. While an IP is blocked, valid links from it are refused too
   - A token header with control characters keeps its 400 `BAD_REQUEST`, not counted as a wrong link (audit 11 L-2; AC-37 and AC-39 reworded). Reason: a real token never holds them and the answer reveals nothing. Part 5: a damaged link can cause this 400, so the manage page should show its wrong link state for it
   - The emailed manage link may sit raw in `email_outbox.params` until the email is sent or given up (AC-35 reworded). Reason: the outbox needs the link to write the email, and creating the token at send time adds failure cases to the booking flow. Look at it again in 1d, when the link can cancel a booking
+- Phase 1b Parts 5 and 6 decisions (owner, 2026-12-24, from `/architect`; Spec 02 AC-41 to AC-47 and AC-49 to AC-57):
+  - The manage link is `/manage#token=<token>`, and the page is `/manage`. Departs from S04 page 7 (`/manage/[token]`). Reason: a path reaches the frontend host on every page load and would put raw tokens in its request logs; a fragment reaches no server, as for staff set-password. The backend's emailed link changes with it. It does not fix browser history or email click tracking
+  - The banner flag sits in the fragment too (`&new=1`), and the page removes it after reading. Reason: one parser, a fully static page, no banner on a reload
+  - `/manage` and the confirmed page are static, and their problems are states the browser draws (HTTP 200, `noindex`). Only an unknown room type on `/book` stays a real 404. This settles the 2026-12-05 open question for these two pages
+  - Card options on `/book` are visible, not selectable and say "not available yet" until 1c. Pay after checkout is preselected where offered; a branch without it shows one message and the button is off. Reason: no guest fills the form to reach a dead end
+  - The phone is one field in E.164: the guest types `+` and the country code, and the form removes separators. Reason: no browser API gives calling codes, and a dropdown needs a data table or a new dependency
+  - Idempotency key on `/book`: a repeat submit with unchanged values reuses the key; a changed value, a refused verify or "Start again" makes a new one. Reason: for a reused key the backend returns the first intent, with the first guest details
+  - A rule refusal at verify closes the code dialog, and `/book` reacts as for the same code at step 1
+  - Page texts state no S08 number (code life, unpaid limit, link life). The code length is one frontend constant, and wait times come from `Retry-After`. Reason: no endpoint returns these settings
+  - Browser tests: every state mocks the browser's `/api/v1` calls; one separate spec runs the whole flow for real with a new email and the code from Mailpit, and leaves one booking per run
 - Phase 1b Part 1 decisions (owner, 2026-12-20), where Spec 02 is silent:
   - D1: the API names a document by its enum name (`/legal-documents/TERMS_OF_SERVICE`, exact match, anything else is 404). The page slugs stay `terms`, `privacy`, `cancellation`, mapped in one place in the frontend
   - D3: the startup hash check runs before the web server starts listening (a `SmartInitializingSingleton`, changed from an `ApplicationRunner`). Reason: with the runner the port answered for about 170 ms before a bad file stopped the app
