@@ -4,10 +4,11 @@ Status: Ratified
 Scope items: 6, 7, 9, 10, 12, 11 (confirmation email only)
 Date: 2026-12-20
 Revised: 2026-12-24 (Part 4 confirmed: AC-35, AC-36, AC-37 and AC-39 changed, AC-48 added; AC-37 and AC-39 reworded for refused header values)
+Revised: 2026-12-24 (Parts 5 and 6 confirmed: AC-41 to AC-47 reworded, AC-49 to AC-57 added; the manage link becomes `/manage#token=`)
 
 ## What we are building
 
-A guest on `/book` enters their details, accepts the three legal documents, chooses pay after checkout and confirms their email with a 6-digit code. The server then claims the nights, creates a `PENDING` reservation at the price the guest saw, and emails a private link. The confirmation page hands that link out once and redirects to `/manage/[token]`, which shows the booking (view only). The legal text moves to the backend, with a hash the app checks at startup. Card options stay "not available yet" until 1c.
+A guest on `/book` enters their details, accepts the three legal documents, chooses pay after checkout and confirms their email with a 6-digit code. The server then claims the nights, creates a `PENDING` reservation at the price the guest saw, and emails a private link. The confirmation page hands that link out once and redirects to `/manage#token=<token>`, which shows the booking (view only). The legal text moves to the backend, with a hash the app checks at startup. Card options stay "not available yet" until 1c.
 
 This is the second of five Phase 1 parts: 1a search and price, 1b booking without a card, 1c card payment, 1d cancel and pay balance, 1e booking history.
 
@@ -21,6 +22,10 @@ This is the second of five Phase 1 parts: 1a search and price, 1b booking withou
 - **Wrong link**: a request whose manage token matches no live `MANAGE` token: missing, empty, malformed, unknown, expired, revoked, or a token of another purpose.
 - **Price breakdown** (manage page): the reservation's own copied rows (`reservation_nights`, `reservation_tax_lines`), never a fresh quote.
 - **Step 1, step 2**: step 1 is creating the intent (the `/book` submit). Step 2 is verifying the code.
+- **Not available yet**: the control is visible, using it shows the "not available yet" notice, and no endpoint is called.
+- **Code step**: the dialog over `/book` that opens when step 1 answers 201. The intent id lives in page memory only.
+- **State** (frontend): a screen the browser draws after its own API call: wrong link, too many requests, backend down, and the confirmed page's messages. The server never checks the token or the checkout id, so these pages answer HTTP 200 with `noindex`. The wrong link state covers the API's 404, its 400, and a token the page does not send.
+- **No sample data**: a page imports nothing from any `sample-data.ts` or `features/rooms/pricing.ts`, directly or through `features/booking/stay.ts`.
 
 ## Decisions made
 
@@ -115,12 +120,30 @@ All windows are 15 minutes. Bucket4j in memory, per instance, as for sign-in. Va
 
 ### What the guest sees
 
-- **Confirmed page**: shows only "Confirming your booking...", claims the link and redirects to `/manage/[token]?new=1`. It never shows booking data.
-- **Manage page**: `?new=1` adds a success banner. Cancel, Pay balance and Invoice say "not available yet" until 1d. The change history and review sections are hidden until they have data.
+- **Confirmed page**: shows only "Confirming your booking...", claims the link and redirects to `/manage#token=<token>&new=1`. It never shows booking data.
+- **Manage page**: `&new=1` in the fragment adds a success banner. Cancel, Pay balance and Invoice say "not available yet" until 1d. The change history and review sections are hidden until they have data.
 - **Manage response** (owner, 2026-12-24): only the AC-36 fields. S04 page 7 also lists the assigned room and the charges, and the owner approved a checked-in and checked-out stage (2026-12-05). Each comes with the feature that creates its data. Reason: nothing in 1b can check a guest in or add a charge, so the fields would always be empty.
 - **Closed branch or inactive room type** (owner, 2026-12-24): the link still works and shows the names. Reason: a closed branch keeps its reservations (schema section 7), and the guest must still see the booking. The usual lookups return 404 for these, so the manage view needs its own.
 - **Emails**: the code email and the confirmation email go through the existing outbox, English only. The code email can take up to 30 seconds to leave.
 - **Two manage tokens**: the emailed link and the claimed link are different tokens for the same reservation.
+
+### Frontend pages (Parts 5 and 6)
+
+Owner, 2026-12-24.
+
+- **Manage link in the fragment**: the page is `/manage`, and the link is `/manage#token=<token>`. Reason: a path is sent to the frontend host on every page load and would put raw tokens in its request logs; a fragment reaches no server. Staff set-password already works this way. This departs from S04 page 7, and the backend's emailed link changes with it. It does not fix browser history or email click tracking.
+- **Banner flag**: the confirmed page sends the guest to `/manage#token=<token>&new=1`. The page removes `&new=1` from the address after reading it. Reason: one parser, a fully static page, and no banner on a reload or from a bookmark.
+- **Static pages, states drawn by the browser**: `/manage` and the confirmed page are static. Their problems are states, not HTTP errors. An unknown room type on `/book` stays a real 404.
+- **Checks before a call**: a token that is not 20 to 200 URL-safe characters (`A-Z a-z 0-9 - _`), or a checkout id that is not a UUID, shows its state without an API call. Reason: such a value is certainly wrong, some cannot be sent in a header at all, and a call would use one of the IP's 10 wrong links.
+- **The confirmed page claims directly**, without a status call. Reason: verify answers before the redirect, so the intent is already `COMPLETED`. 1c adds the status polling for the webhook.
+- **Card options in 1b**: Pay in full and Down payment are visible with their amounts, cannot be chosen and say "not available yet". Pay after checkout is preselected where the branch offers it. A branch without it shows one message and the button is off. Nothing links to `/book/payment`. Reason: no guest fills the form to reach a dead end, and 1c only switches the cards on.
+- **Phone**: one field. The guest types `+` and the country code. The form removes spaces, dashes, dots and brackets, then applies the backend rule (`+`, then 7 to 15 digits, the first not 0). Reason: no browser API gives calling codes, and a dropdown needs a data table or a new dependency.
+- **Idempotency key**: made with `crypto.randomUUID()`. A repeat submit with unchanged values reuses it, so the same checkout reopens and no second code is sent. It changes when any submitted value changes, after a refused verify, and after "Start again". Reason: for a reused key the backend returns the first intent, with the first guest details.
+- **Refusals**: one message table serves step 1 and step 2. A rule refusal at verify closes the code dialog, and `/book` reacts as for the same code at step 1. Code errors, the 429 and an expired checkout stay inside the dialog.
+- **No S08 numbers in page text**: the texts do not state the code life, the unpaid limit or the link life. The code length is one named constant that mirrors `app.booking.code-length`. Wait times come from `Retry-After`. Reason: no endpoint returns these settings, and a copied number goes stale without a failing test.
+- **No resend cooldown**: the dialog says the email can take up to a minute. Reason: S08 has no such number.
+- **Cancel on the manage page** keeps its dialog, and its confirm button says "not available yet". The "check availability" link opens `/rooms` without prefill, because the manage response has no branch code.
+- **Browser tests**: every state mocks the browser's `/api/v1` calls with `page.route`. One separate spec runs the whole flow for real.
 
 ### Build split
 
@@ -161,6 +184,22 @@ Six parts, backend first, each leaving a working site. The manage page comes bef
 | Client IP for rate limits | The same source as the sign-in rate limit | Decided |
 | "Today" and every expiry time | Injected `Clock` | Decided |
 | Guest language | `en` | Decided |
+| Manage token on the page | `#token=` of the page address; sent only in the `X-Manage-Token` header | Decided |
+| Everything shown on the manage page | `GET /manage/booking` (the AC-36 fields), checked with Zod | Decided |
+| Added taxes and included-tax notes on the manage page | `taxLines`, split by `inclusive` | Decided |
+| Banner flag | `&new=1` in the fragment, set by the confirmed page | Decided |
+| Checkout id | The path of `/booking/[checkoutId]/confirmed`; on `/book` in page memory only | Decided |
+| Emailed link | `<frontend-url>/manage#token=<token>`, built in `ReservationService` | Decided |
+| Room type, theme, branch name and photo on `/book` | `GET /room-types/{id}` | Decided |
+| Pay options and down payment percent on `/book` | `settings` of the branch in `GET /branches` | Decided |
+| Price, down payment amount and sold-out answer on `/book` | `GET /room-types/{id}/quote` (`available`) | Decided |
+| Legal version ids on `/book` | `GET /legal-documents`, read when the server renders the page | Decided |
+| Stay on `/book` (room type, dates, guests) | The page URL | Decided |
+| `Idempotency-Key` | `crypto.randomUUID()` in the page, by the key rule above | Decided |
+| Wait time in limit messages | The `Retry-After` header | Decided |
+| Code length on the page (6) | One frontend constant that mirrors `app.booking.code-length` | Decided |
+| Code life, unpaid limit, link life on pages | Not shown | Decided |
+| Code in the real flow test | The Mailpit API at `MAILPIT_URL`, default `http://localhost:8025` | Decided |
 
 ## Acceptance criteria
 
@@ -217,21 +256,38 @@ Part 4, manage view:
 - **AC-40**: Every 1b endpoint works signed out and identically for each staff role. State-changing ones need the CSRF token. No endpoint returns data by reservation number or reservation id.
 - **AC-48**: A valid link still returns the booking, with its names, after the branch or the room type becomes `INACTIVE`.
 
-Parts 5 and 6, frontend:
+Part 5, manage and confirmed pages (AC-41 to AC-43 reworded and AC-49 to AC-51 added on 2026-12-24):
 
-- **AC-41**: The manage page shows the API data, loaded from the browser through `/api/*`. History and review are absent. Cancel, Pay balance and Invoice say "not available yet". A wrong link, a 429 and backend down each have their own state.
-- **AC-42**: `?new=1` adds the success banner with the reservation number and the Pending text.
-- **AC-43**: The confirmed page shows only "Confirming", claims the link and redirects. If the link is already claimed, or the intent is unknown, open or expired, it shows a message and no booking data.
-- **AC-44**: `/book` reads the pay options and the legal versions from the API. Card options say "not available yet". Each refusal code shows its own message and the form stays filled: a balance disables the button, the limit disables pay after checkout, and a legal change reloads the versions and asks the guest to accept again.
-- **AC-45**: In the code step, a correct code leads to the confirmed page, a wrong code can be retried, an expired code asks for a new one, "Send a new code" works and shows the limit message, and an expired checkout offers "Start again" with the stay kept.
-- **AC-46**: `pnpm build` passes with no backend. `/book`, the confirmed page and the manage page import no sample data.
-- **AC-47**: A browser test completes the whole flow against the local backend, reading the code from Mailpit.
+- **AC-41**: `/manage` loads the booking from the browser through `/api/*` and shows the reservation number, both status chips, branch, room type, theme, dates, guests, price lines, added taxes, included taxes as notes, total, paid and balance, all from the response. It shows no assigned room, history or review. Pay balance, Invoice and the Cancel dialog's confirm button say "not available yet" and call no endpoint.
+- **AC-42**: `/manage#token=<token>&new=1` adds the success banner with the reservation number and the Pending text. The page removes `&new=1` from the address, and a reload shows no banner. The emailed link shows none.
+- **AC-43**: The confirmed page shows only "Confirming your booking", sends exactly one claim per page load (also in dev strict mode) and replaces itself with `/manage#token=<token>&new=1`. Already claimed, not completed, and unknown or expired each show their own message and no booking data. A checkout id that is not a UUID, a reservation number included, shows the unknown message without a call. No answer or a 5xx shows a retry button.
+- **AC-49**: No fragment, or a token that is not 20 to 200 URL-safe characters, shows the wrong link state without an API call. The API's 404 and 400 show the same state. A 429 shows "try again in N minutes" from `Retry-After`. No answer, a 5xx or a response of the wrong shape shows the retry state, and "Try again" works without a reload.
+- **AC-50**: The token appears in no request URL and no page title; the browser sends it only in the header. The backend emails `<frontend-url>/manage#token=<token>`. The old `/manage/<token>` address is the 404 page.
+- **AC-51**: A Cancelled or No Show booking shows its chip, and the actions are off with the reason.
+
+Part 6, `/book` and the code step (AC-44 to AC-47 reworded and AC-52 to AC-57 added on 2026-12-24):
+
+- **AC-44**: `/book` takes the room type, branch, price, sold-out answer, pay options and the three legal version ids from the API. An unknown, inactive or badly written room type id is a real 404. A refused stay shows "Pick your stay again", a sold-out stay the sold-out state, and backend down the retry state. If any legal document has no current version, the page shows "booking is not available" and no form.
+- **AC-45**: The code step opens on 201. A correct code replaces the page with the confirmed page. `CODE_INVALID` lets the guest retry. `CODE_EXPIRED` asks for a new code. "Send a new code" confirms that the earlier code no longer works, and shows the wait on a 429. A 410 or a 404 offers "Start again", which keeps the stay and the filled form. "Back to the form" keeps the checkout.
+- **AC-46**: `pnpm build` and `pnpm lint` pass with no backend. `/book`, `/book/payment`, the confirmed page and the manage page import no sample data. `features/booking/sample-data.ts`, and any file nothing imports anymore, is deleted.
+- **AC-47**: One browser test books a stay against the local backend with a new email, reads the code from Mailpit and ends on the manage page with the banner. It skips when the backend or Mailpit is down. Every other state is tested with mocked browser calls.
+- **AC-52**: Pay in full and Down payment are visible with their amounts, cannot be chosen and say "not available yet". Pay after checkout is preselected where the branch offers it. At a branch without it, one message explains and the button is off. No link on `/book` leads to `/book/payment`.
+- **AC-53**: The create request carries the full name, email, phone as E.164, country code, room type, dates, guests, `PAY_AFTER_CHECKOUT`, the three version ids and the marketing flag, and no price. A phone without `+`, or outside 7 to 15 digits, gets a field error and no request is sent.
+- **AC-54**: The button is off while a request runs. A repeat submit with unchanged values sends the same `Idempotency-Key`. A changed value, a refused verify or "Start again" makes a new key.
+- **AC-55**: Each refusal keeps the form filled and shows its own message. `OUTSTANDING_BALANCE` turns the button off until the email changes. `UNPAID_LIMIT_REACHED` turns pay after checkout off until the email changes. `ROOM_UNAVAILABLE`, a stay code or a 404 shows a link back to the rooms. `PAYMENT_OPTION_NOT_OFFERED` reloads the pay options. `LEGAL_VERSION_CHANGED` reloads the versions, unticks the box and asks the guest to accept again. A 429 shows the wait from `Retry-After`. `VALIDATION_FAILED`, `BOOKING_UNAVAILABLE`, a 5xx or no answer shows a general message.
+- **AC-56**: A rule refusal at verify (AC-25, AC-26) closes the dialog and gives the same message and effect as AC-55.
+- **AC-57**: No page text states the code life, the unpaid limit or the link life. The code length comes from one constant.
 
 ## Assumptions
 
 - Phone and country are required, as TC-006-02 says, although the columns allow null.
 - `/book` has no "special requests" field (S04 lists none), so that column stays empty.
-- The manage token travels to the API in a request header, never in an API URL, so it cannot land in an access log.
+- The manage token travels to the API in a request header, never in an API URL, so it cannot land in an access log. In the page address it sits in the fragment, which no server receives.
+- The real flow test leaves one booking per run. Reset the dev database when Manila fills.
+- The `/book` tests need the backend up to draw the page. The manage and confirmed tests need none.
+- `/history/[token]` keeps its path and its sample data until 1e. `/book/payment` keeps its placeholder and its `?preview=` switches until 1c.
+- A claim that succeeded but whose answer was lost shows "already claimed" on retry, and the guest uses the emailed link.
+- Links emailed before the fragment change stop working. Only dev data is affected.
 - Opening the manage link writes no audit entry, because it changes nothing.
 - The claim window is 1 to 2 hours. After that the confirmed page says "check your email"; the emailed link still works.
 - A reload of `/book` starts a new intent. The intent id is not stored in the browser.
@@ -246,12 +302,14 @@ Parts 5 and 6, frontend:
 - **Final legal text** (owner): needed for production only. `docs/legal-text-draft.md` still has parts in brackets. It does not block 1b on dev.
 - **Code hash key** (owner): add the new secret to the env files before Part 2 runs.
 - **Raw manage link in the outbox** (owner, in 1d): accepted for 1b (AC-35). Look at it again when the link can cancel a booking.
-- **Docs sync after the build**: S04 page 4 (checks at submit) and page 6 (the confirmed page shows no summary), S08 (rate limits, cleanup interval).
+- **Docs sync after the build**: S04 page 4 (checks at submit, card options off in 1b, the phone hint), page 6 (the confirmed page shows no summary) and page 7 (`/manage#token=`), S08 (rate limits, cleanup interval), and `architecture.md` and `code-standards.md` where they name the `/manage` path.
+- **History link form** (owner, in 1e): a fragment like the manage link, or a path.
+- **Branch code in the manage response** (owner, in 1d): the Cancel dialog needs it for the prefilled `/rooms` link S04 asks for.
 - **Known limits until 1d**: test bookings never free their rooms, so reset the dev database when a branch sells out. A guest who loses both the page and the email has no recovery until staff resend (Phase 2) or booking history (1e).
 
 ## How to build it
 
-Backend first in each part. One branch per part, the same name in both repos for Part 1.
+Backend first in each part. One branch per part, the same name in both repos for Parts 1 and 5.
 
 1. **Legal documents** (both repos):
    1. `admin`: text files, a reader, the startup hash check, the two endpoints
@@ -279,5 +337,17 @@ Backend first in each part. One branch per part, the same name in both repos for
    4. `reservations`: the response DTO, the night and tax line queries, the service, the limiter and the controller
    5. Open the `GET` route in `SecurityConfig`
    6. Tests for AC-36 to AC-40 and AC-48; AC-40 covers every 1b endpoint, signed out and for each staff role. Then `./mvnw verify`, the test case rows and the tracker
-5. **Manage and confirmed pages** (frontend): AC-41 to AC-43
-6. **`/book` and the code step** (frontend): AC-44 to AC-47, then the test case rows in `context/test-cases.md` and the tracker
+5. **Manage and confirmed pages** (AC-41 to AC-43, AC-49 to AC-51; branch `feature/6-manage-pages` in both repos, backend first):
+   1. Backend: `ReservationService.MANAGE_PATH` becomes `/manage#token=`, with the `ManageLinkResponse` comment and the link check in `CheckoutVerifyTests`. Then `./mvnw verify`
+   2. Frontend: `features/booking/manage-api.ts` (the Zod schema and the header call)
+   3. `app/manage/page.tsx`, static, with a client component for the fragment, the query and the states. Delete `app/manage/[token]/`
+   4. The confirmed page as a client claim with a once-per-load guard
+   5. Delete `features/booking/sample-data.ts`, `previewQuote` and `bookedStay`
+   6. `e2e/manage-pages.spec.ts` with mocked calls. Remove the sample-based manage and confirmed tests
+6. **`/book` and the code step** (AC-44 to AC-47, AC-52 to AC-57; frontend branch `feature/6-book-code-step`):
+   1. `listLegalDocuments` in `features/legal/api.ts`; `available` in `loadQuote`
+   2. `readBookingStay` reads the room type and the branch from the API. Remove the sample imports from `/book` and `/book/payment`
+   3. The form: the phone rule, the disabled card options, the create call with the key rule, the refusal table
+   4. The code dialog: verify, new code, start again, verify refusals
+   5. Rewrite `e2e/booking-pages.spec.ts` with mocked POSTs. Add `e2e/booking-flow.spec.ts` for the real flow
+   6. The test case rows in `context/test-cases.md`, the `verify.md` steps for AC-41 to AC-57, and the tracker
