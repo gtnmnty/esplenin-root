@@ -8,7 +8,7 @@ Update this file after every meaningful implementation change.
 
 ## Current Goal
 
-- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card/index.md` (six parts; Parts 1 to 3 are merged, Part 4 manage view is built and waits for review and merge, Part 5 manage and confirmed pages is next; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card/index.md` (six parts; Parts 1 to 4 are merged, Part 5 manage and confirmed pages is next; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -156,13 +156,14 @@ Update this file after every meaningful implementation change.
   - Choices where Spec 02 is silent (2026-12-24, build): the status of an open intent past its life is 404, while verify on it is 410 (AC-19, AC-32); a completed intent keeps answering `COMPLETED` until the cleanup deletes it; a verify that loses a race with its twin (double click) answers 204 like AC-31; the confirmation email holds the name, reservation number and link only; `ReservationNumbers` is public so a test can force a clash
   - `./mvnw.cmd verify` 443 of 443. `/test` added 4 edge tests, and the `/check review` fix (`docs/reviews/2026-12-24-feature-6-checkout-verify.md`, Minor 1: `book()` checks expiry again under the lock) added one. `CheckoutVerifyTests` (27); the race tests ran three times, stable. Passing: TC-006-11 to -19 (new), TC-007-02, TC-009-02, -05, TC-011-01, -04; TC-009-06, TC-012-04, TC-019-01 partly
 
-- Phase 1b Part 4, manage view (2026-12-24), built on backend branch `feature/6-manage-view`, not merged yet. Spec: `docs/specs/02-booking-without-card/index.md` (AC-36 to AC-40, AC-48). Backend only:
+- Phase 1b Part 4, manage view (2026-12-24), merged (backend PR #47, branch `feature/6-manage-view`). Spec: `docs/specs/02-booking-without-card/index.md` (AC-36 to AC-40, AC-48). Backend only:
   - `GET /api/v1/manage/booking`, public, token in the `X-Manage-Token` header. `reservations/ManageBookingService` checks the IP block, finds the reservation through `auth/ManageTokenService.reservationOf`, then builds the answer from the reservation's own rows. A wrong link is one fixed 404
   - Response fields, for Part 5: `reservationNumber`, `status`, `paymentStatus`, `branchName`, `roomTypeName`, `themeName`, `checkIn`, `checkOut`, `guests`, `currency`, `priceLines` (`nights`, `rateMinor`, `amountMinor`), `subtotalMinor`, `taxLines` (`code`, `name`, `amountMinor`, `inclusive`), `totalMinor`, `paidMinor`, `balanceMinor`
   - New setting `app.booking.wrong-manage-links-per-ip` (10); no new env var, error code or migration. `RateLimitBuckets.waitTime` reads a limit without using an attempt. `BranchService.name` and `RoomTypeService.names` ignore status
   - Choices where Spec 02 is silent (build): `paymentStatus` is the constant `UNPAID` until 1c adds the enum; price lines follow the first night with each rate; tax lines keep the quote's order; the reservation, nights and tax lines are read in separate transactions, so look at it again when staff can change dates
   - Audit: no Critical, High or Medium. Second audit `reports/11-phase-1b-part-4-audit.md`: 4 Low. L-2 closed by the owner (keep the 400, see Architecture Decisions). L-1 (test for `Cache-Control: no-store`) and L-4 (two unused imports) fixed in `ManageBookingTests`. L-3 (separate reads) waits for staff date changes and then needs `REPEATABLE READ`
-  - `./mvnw.cmd clean verify` 457 of 457, 14 new in `ManageBookingTests`. Passing: TC-006-20 and TC-012-06 to -08 (new), TC-012-01, -02, -05; TC-012-03 and -04 partly
+  - `/check review` (`docs/reviews/2026-12-24-feature-6-manage-view.md`): 1 Minor, 3 nits. The Minor was real: Tomcat logged the whole header line it refuses, token included. Fixed by logger `org.apache.coyote.http11.Http11Processor` at `WARN`, with a real server test, on backend branch `fix/refused-header-token-log`, not merged yet
+  - 458 of 458 tests, 14 in `ManageBookingTests`. Passing: TC-006-20 and TC-012-06 to -08 (new), TC-012-01, -02, -05; TC-012-03 and -04 partly
 
 ## Next Up
 
@@ -214,6 +215,7 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - Other `audit_logs` rows are archived after 1 year, and logs are deleted by Loki (7 and 30 days). Both depend on the logging stack, not on this job
 - **Database backups**: not built. Hourly, kept up to 7 days, with one restore tested. Depends on the staging and production setup (Phase 0 Part 5, deferred)
 - **No parameter values in database logs**: in staging and production (Neon), statement logging must not record bind parameter values. `email_outbox.params` holds raw booking codes, reset links and manage links until the email is sent or given up (Spec 02 AC-17, owner 2026-12-23; AC-35, owner 2026-12-24), so logged values would break "tokens never appear in logs". Check the Neon project's logging settings when staging is set up (Phase 0 Part 5)
+- **Sentry must not receive guest tokens**: when Sentry is switched on, remove the `X-Manage-Token` header before events are sent, and test it. Its default list may not cover a custom header (review of Phase 1b Part 4, 2026-12-24)
 - **Real client IP at the API**: the rate limits count `getRemoteAddr()`. If the API sees a proxy's address there, all guests share one limit, and 10 wrong manage links would block valid links for everyone for up to 15 minutes. Check it when staging is set up (Phase 0 Part 5)
 - Open: the phase for each. Ask the owner, because S14 is locked and no document places them
 

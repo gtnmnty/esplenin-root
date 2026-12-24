@@ -17,7 +17,7 @@ Current state: `db/migration/V1__init.sql` holds the 39 tables of schema v4.1 (`
 
 - Phase 0 (all but Part 5 staging, deferred): request ID filter, RFC 7807 errors, deny-by-default security; staff sign-in (`auth/`: cookie JWT sessions, CSRF, sign-in lock and rate limit, role hierarchy, `CurrentStaff`); email outbox (`notifications/`); forgot/set password and the first Super Admin command.
 - Phase 1a Search and price (`docs/specs/01-search-and-price.md`): branches, room types, inventory job and availability/quote (`branches/`, `rooms/`, `availability/`); frontend search bar, `/rooms`, room page and homepage carousels read the API.
-- Phase 1b Booking without a card (`docs/specs/02-booking-without-card/index.md`, six parts): Part 1 legal documents (`admin/LegalDocumentController`), Part 2 checkout intents and email codes (`reservations/`, `auth/EmailCodeService`) and Part 3 verify and hand-off (`reservations/ReservationService`, `auth/ManageTokenService`) are merged. Part 4, manage view, is next.
+- Phase 1b Booking without a card (`docs/specs/02-booking-without-card/index.md`, six parts): Part 1 legal documents (`admin/LegalDocumentController`), Part 2 checkout intents and email codes (`reservations/`, `auth/EmailCodeService`), Part 3 verify and hand-off (`reservations/ReservationService`, `auth/ManageTokenService`) and Part 4 manage view (`reservations/ManageBookingService`) are merged. Part 5, manage and confirmed pages, is next.
 
 Other staff and guest pages still use sample data. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
 
