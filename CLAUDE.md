@@ -17,7 +17,7 @@ Current state: `db/migration/V1__init.sql` holds the 39 tables of schema v4.1 (`
 
 - Phase 0 (all but Part 5 staging, deferred): request ID filter, RFC 7807 errors, deny-by-default security; staff sign-in (`auth/`: cookie JWT sessions, CSRF, sign-in lock and rate limit, role hierarchy, `CurrentStaff`); email outbox (`notifications/`); forgot/set password and the first Super Admin command.
 - Phase 1a Search and price (`docs/specs/01-search-and-price.md`): branches, room types, inventory job and availability/quote (`branches/`, `rooms/`, `availability/`); frontend search bar, `/rooms`, room page and homepage carousels read the API.
-- Phase 1b Booking without a card (`docs/specs/02-booking-without-card/index.md`, six parts): Part 1 legal documents (`admin/LegalDocumentController`), Part 2 checkout intents and email codes (`reservations/`, `auth/EmailCodeService`), Part 3 verify and hand-off (`reservations/ReservationService`, `auth/ManageTokenService`) and Part 4 manage view (`reservations/ManageBookingService`) are merged. Part 5, manage and confirmed pages, is next.
+- Phase 1b Booking without a card (`docs/specs/02-booking-without-card/index.md`, six parts): Part 1 legal documents (`admin/LegalDocumentController`), Part 2 checkout intents and email codes (`reservations/`, `auth/EmailCodeService`), Part 3 verify and hand-off (`reservations/ReservationService`, `auth/ManageTokenService`), Part 4 manage view (`reservations/ManageBookingService`) and Part 5 manage and confirmed pages (frontend `features/booking/`) are merged. Part 6, `/book` and the code step (same folder), is built, not merged.
 
 Other staff and guest pages still use sample data. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
 
@@ -48,7 +48,7 @@ Configuration: `application.yaml` reads everything from environment variables. I
 - Production build: `pnpm build` (needs internet access to download the fonts). Node 24 (`.nvmrc`)
 - Lint: `pnpm lint`
 
-- E2E tests: `pnpm test:e2e` (Playwright, `e2e/`). Run by hand. One spec: `pnpm exec playwright test e2e/<name>.spec.ts`. `auth-pages`, `staff-pages` and `manager-admin-pages` need no backend: they mock `/api/v1/**` with `page.route`, and the staff ones set a dummy access cookie to pass `proxy.ts`. `guest-pages` and `booking-pages` need the backend on :8081 with the dev demo data. `session.spec.ts` also needs the test accounts from `guides/02-phase-0-part-3c-guide.md` and `E2E_PASSWORD`. The legal specs pick a backend state and skip otherwise: `legal-pages` needs it up with the seed, `legal-unpublished` up with no legal versions, `legal-down` stopped.
+- E2E tests: `pnpm test:e2e` (Playwright, `e2e/`). Run by hand. One spec: `pnpm exec playwright test e2e/<name>.spec.ts`. `auth-pages`, `staff-pages`, `manager-admin-pages` and `manage-pages` need no backend: they mock `/api/v1/**` with `page.route`, and the staff ones set a dummy access cookie to pass `proxy.ts`. `guest-pages` and `booking-pages` need the backend on :8081 with the dev demo data. `booking-flow` makes one real booking and also needs Mailpit (`MAILPIT_URL`, default `http://localhost:8025`); it skips without them. `session.spec.ts` also needs the test accounts from `guides/02-phase-0-part-3c-guide.md` and `E2E_PASSWORD`. The legal specs pick a backend state and skip otherwise: `legal-pages` needs it up with the seed, `legal-unpublished` up with no legal versions, `legal-down` stopped.
 
 There is no unit test command yet: the docs mention Vitest, but it is not installed.
 

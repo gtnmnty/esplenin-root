@@ -35,7 +35,7 @@ All endpoints are public, under `/api/v1`, and state-changing ones need the CSRF
 
 | Step | Endpoint | What it does |
 | --- | --- | --- |
-| 1 | `POST /checkout-intents` (with `Idempotency-Key`) | Runs the checks, saves the intent with the frozen price, emails the code, returns only the intent id |
+| 1 | `POST /checkout-intents` (with `Idempotency-Key`) | Runs the checks, saves the intent with the frozen price, emails the code, returns the intent id and the frozen total with its currency |
 | 2 | `POST /checkout-intents/{id}/code` | Sends a new code and revokes the old one |
 | 3 | `POST /checkout-intents/{id}/verify` | Correct code: re-checks the rules, claims the nights, creates the reservation, queues the confirmation email. Returns no booking data and no token |
 | 4 | `GET /checkout-intents/{id}` | Returns only `OPEN` or `COMPLETED` |
@@ -62,6 +62,10 @@ All endpoints are public, under `/api/v1`, and state-changing ones need the CSRF
 - **Balance and limit checks run at submit**, not on email entry as S04 page 4 says. Reason: an email-entry endpoint lets anyone learn cheaply that a stranger owes money or holds bookings. At submit, each probe needs a full valid form behind the rate limit.
 - **Order at step 1**, first problem only: input, stay rules, availability, payment option, outstanding balance, unpaid limit, legal versions.
 - **Frozen price**: the reservation uses the intent's price, even if prices or taxes changed after step 1.
+- **The guest sees the frozen price** (owner, 2026-12-24): step 1 answers with the frozen total and its currency, and the code dialog shows it. Reason: the price can change between opening `/book` and step 1, and the guest must not confirm a total they never saw (audit 13 M-1). A repeat of the same key answers with the first intent's total.
+- **Neutral balance text** (owner, 2026-12-24): for `OUTSTANDING_BALANCE` the page uses the backend's wording, "This email address cannot book online right now. Please contact the hotel." Reason: the check runs before the email is confirmed, so the text must not tell a stranger that someone owes money (audit 13 L-4). The error code itself stays.
+- **Neutral unpaid limit text** (owner, 2026-12-24): for `UNPAID_LIMIT_REACHED` the page says "Pay after checkout is not available for this email address." Reason: the same as for the balance text. The effect stays (pay after checkout turns off), so the two refusals can still be told apart.
+- **404 at verify** (owner, 2026-12-24): it always means "This booking can no longer be completed. Start again." Reason: the API answers `NOT_FOUND` for a lost checkout and also for a closed branch or an inactive room type, and this text is true for all of them. After "Start again", step 1 names a closed room. So AC-45 wins over AC-56 for this one code.
 - **Re-check at step 2**: the code is checked first. Then stay dates, branch open and room type active, pay after checkout still on, outstanding balance and unpaid limit are checked again, and the nights are claimed. A rule refusal leaves the code valid.
 - **Pay after checkout turned off between the steps**: refused. Reason: one rule, every condition is checked at the moment the reservation is created.
 - **Per-email lock at step 2**: a Postgres advisory lock on the email's hash, inside the verify transaction, so two verifies at once cannot both pass the unpaid limit.
@@ -213,7 +217,7 @@ Part 1, legal documents:
 
 Part 2, create intent and code:
 
-- **AC-6**: A valid request returns 201 with the intent id only. The intent is `OPEN` and holds the lower-case email, the frozen price equal to the quote for that stay, required payment 0 and `expires_at` 24 hours later. One code email is queued. No reservation exists and no inventory changes.
+- **AC-6**: A valid request returns 201 with the intent id, the frozen total and its currency, and nothing else. The intent is `OPEN` and holds the lower-case email, the frozen price equal to the quote for that stay, required payment 0 and `expires_at` 24 hours later. One code email is queued. No reservation exists and no inventory changes.
 - **AC-7**: A price or total sent in the request has no effect.
 - **AC-8**: A missing or invalid name, email, phone or country returns 400 `VALIDATION_FAILED` with field errors, and nothing is saved.
 - **AC-9**: Refused stays return the Spec 01 codes in the same order. An unknown or inactive room type, or a closed branch, returns 404. A sold-out stay returns 409 `ROOM_UNAVAILABLE`.
@@ -242,7 +246,7 @@ Part 3, verify and hand-off:
 - **AC-29**: Opting in creates one `marketing_consents` row (granted, source `BOOKING`, the reservation and the privacy version). Not opting in creates none.
 - **AC-30**: The reservation number has the agreed format, is unique, and a clash is retried.
 - **AC-31**: Verify on a completed intent returns 204 and creates nothing.
-- **AC-32**: The status endpoint returns only `OPEN` or `COMPLETED`. An unknown, expired or deleted intent returns 404. No response of create, new code, verify or status holds guest or booking data.
+- **AC-32**: The status endpoint returns only `OPEN` or `COMPLETED`. An unknown, expired or deleted intent returns 404. No response of create, new code, verify or status holds guest data. The create answer holds the frozen total and its currency (AC-6).
 - **AC-33**: The first claim on a completed intent returns a manage token and sets `claimed_at`. A second claim returns 409 `LINK_ALREADY_CLAIMED`, and a claim on an open intent returns 409 `CHECKOUT_NOT_COMPLETED`. Two claims at once give one token.
 - **AC-34**: The confirmation email goes to the guest with the reservation number and a working manage link. With SMTP down the booking still succeeds and the email waits in the outbox.
 - **AC-35**: `guest_tokens` stores manage tokens only as hashes, and they expire at the end of the check-out date plus 30 days, branch time. The emailed link sits raw in `email_outbox.params` until the email is sent or given up, as booking codes do (owner, 2026-12-24). No token appears in a log.
@@ -268,14 +272,14 @@ Part 5, manage and confirmed pages (AC-41 to AC-43 reworded and AC-49 to AC-51 a
 Part 6, `/book` and the code step (AC-44 to AC-47 reworded and AC-52 to AC-57 added on 2026-12-24):
 
 - **AC-44**: `/book` takes the room type, branch, price, sold-out answer, pay options and the three legal version ids from the API. An unknown, inactive or badly written room type id is a real 404. A refused stay shows "Pick your stay again", a sold-out stay the sold-out state, and backend down the retry state. If any legal document has no current version, the page shows "booking is not available" and no form.
-- **AC-45**: The code step opens on 201. A correct code replaces the page with the confirmed page. `CODE_INVALID` lets the guest retry. `CODE_EXPIRED` asks for a new code. "Send a new code" confirms that the earlier code no longer works, and shows the wait on a 429. A 410 or a 404 offers "Start again", which keeps the stay and the filled form. "Back to the form" keeps the checkout.
+- **AC-45**: The code step opens on 201 and shows the frozen total from that answer. A correct code replaces the page with the confirmed page. `CODE_INVALID` lets the guest retry. `CODE_EXPIRED` asks for a new code. "Send a new code" confirms that the earlier code no longer works, and shows the wait on a 429. A 410 or a 404 offers "Start again", which keeps the stay and the filled form. "Back to the form" keeps the checkout.
 - **AC-46**: `pnpm build` and `pnpm lint` pass with no backend. `/book`, `/book/payment`, the confirmed page and the manage page import no sample data. `features/booking/sample-data.ts`, and any file nothing imports anymore, is deleted.
 - **AC-47**: One browser test books a stay against the local backend with a new email, reads the code from Mailpit and ends on the manage page with the banner. It skips when the backend or Mailpit is down. Every other state is tested with mocked browser calls.
 - **AC-52**: Pay in full and Down payment are visible with their amounts, cannot be chosen and say "not available yet". Pay after checkout is preselected where the branch offers it. At a branch without it, one message explains and the button is off. No link on `/book` leads to `/book/payment`.
 - **AC-53**: The create request carries the full name, email, phone as E.164, country code, room type, dates, guests, `PAY_AFTER_CHECKOUT`, the three version ids and the marketing flag, and no price. A phone without `+`, or outside 7 to 15 digits, gets a field error and no request is sent.
 - **AC-54**: The button is off while a request runs. A repeat submit with unchanged values sends the same `Idempotency-Key`. A changed value, a refused verify or "Start again" makes a new key.
-- **AC-55**: Each refusal keeps the form filled and shows its own message. `OUTSTANDING_BALANCE` turns the button off until the email changes. `UNPAID_LIMIT_REACHED` turns pay after checkout off until the email changes. `ROOM_UNAVAILABLE`, a stay code or a 404 shows a link back to the rooms. `PAYMENT_OPTION_NOT_OFFERED` reloads the pay options. `LEGAL_VERSION_CHANGED` reloads the versions, unticks the box and asks the guest to accept again. A 429 shows the wait from `Retry-After`. `VALIDATION_FAILED`, `BOOKING_UNAVAILABLE`, a 5xx or no answer shows a general message.
-- **AC-56**: A rule refusal at verify (AC-25, AC-26) closes the dialog and gives the same message and effect as AC-55.
+- **AC-55**: Each refusal keeps the form filled and shows its own message. The `OUTSTANDING_BALANCE` and `UNPAID_LIMIT_REACHED` messages do not say what the email owes or has booked. `OUTSTANDING_BALANCE` turns the button off until the email changes. `UNPAID_LIMIT_REACHED` turns pay after checkout off until the email changes. `ROOM_UNAVAILABLE`, a stay code or a 404 shows a link back to the rooms. `PAYMENT_OPTION_NOT_OFFERED` reloads the pay options. `LEGAL_VERSION_CHANGED` reloads the versions, unticks the box and asks the guest to accept again. A 429 shows the wait from `Retry-After`. `VALIDATION_FAILED`, `BOOKING_UNAVAILABLE`, a 5xx or no answer shows a general message.
+- **AC-56**: A rule refusal at verify (AC-25, AC-26) closes the dialog and gives the same message and effect as AC-55. A 404 is the exception: it offers "Start again" (AC-45).
 - **AC-57**: No page text states the code life, the unpaid limit or the link life. The code length comes from one constant.
 
 ## Assumptions
