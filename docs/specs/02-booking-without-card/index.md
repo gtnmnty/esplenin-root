@@ -3,6 +3,7 @@
 Status: Ratified
 Scope items: 6, 7, 9, 10, 12, 11 (confirmation email only)
 Date: 2026-12-20
+Revised: 2026-12-24 (Part 4 confirmed: AC-35, AC-36, AC-37 and AC-39 changed, AC-48 added)
 
 ## What we are building
 
@@ -17,7 +18,8 @@ This is the second of five Phase 1 parts: 1a search and price, 1b booking withou
 - **Active unpaid reservation**: a `PENDING` or `APPROVED` reservation of that email with net paid 0, counted across all branches, checked-in stays included. Until 1c no payment exists, so every such reservation counts.
 - **Legal documents**: three documents. The database holds one row per version (version, effective date, hash, URL). The text is in backend files. The current version is the newest row whose `effective_from` is not in the future, in English only for now.
 - **Manage page in 1b**: view only. Cancel and pay balance come in 1d; invoice, change history and review come later.
-- **Wrong link**: a manage token that matches no live `MANAGE` token: unknown, expired, revoked, or a token of another purpose.
+- **Wrong link**: a request whose manage token matches no live `MANAGE` token: missing, empty, malformed, unknown, expired, revoked, or a token of another purpose.
+- **Price breakdown** (manage page): the reservation's own copied rows (`reservation_nights`, `reservation_tax_lines`), never a fresh quote.
 - **Step 1, step 2**: step 1 is creating the intent (the `/book` submit). Step 2 is verifying the code.
 
 ## Decisions made
@@ -33,7 +35,7 @@ All endpoints are public, under `/api/v1`, and state-changing ones need the CSRF
 | 3 | `POST /checkout-intents/{id}/verify` | Correct code: re-checks the rules, claims the nights, creates the reservation, queues the confirmation email. Returns no booking data and no token |
 | 4 | `GET /checkout-intents/{id}` | Returns only `OPEN` or `COMPLETED` |
 | 4 | `POST /checkout-intents/{id}/manage-link` | Hands out a raw manage token once (`claimed_at`) |
-| | `GET /manage/booking` (token in a request header) | Returns the booking for a valid manage token |
+| | `GET /manage/booking` (token in the `X-Manage-Token` header) | Returns the booking for a valid manage token |
 | | `GET /legal-documents`, `GET /legal-documents/{type}` | Current versions; one document with its text |
 
 - **One hand-off path**: pay after checkout and cards (1c) both end at the status and claim endpoints. 1c only adds the webhook in place of step 3.
@@ -98,6 +100,7 @@ All windows are 15 minutes. Bucket4j in memory, per instance, as for sign-in. Va
 - **New code has no IP limit**: the create limits already bound how many intents exist, and the database cap answers 429.
 - **Manage page counts only wrong links**: a guest with a real link is never blocked, even on shared hotel Wi-Fi. While an IP is blocked, valid links from it are refused too.
 - **Manage data loads from the browser through `/api/*`**, so the backend sees each guest's own IP.
+- **How wrong links are counted** (owner, 2026-12-24): the block is checked first, without using an attempt. Then the token is looked up, and only a wrong link uses an attempt.
 
 ### Reservation number
 
@@ -113,6 +116,8 @@ All windows are 15 minutes. Bucket4j in memory, per instance, as for sign-in. Va
 
 - **Confirmed page**: shows only "Confirming your booking...", claims the link and redirects to `/manage/[token]?new=1`. It never shows booking data.
 - **Manage page**: `?new=1` adds a success banner. Cancel, Pay balance and Invoice say "not available yet" until 1d. The change history and review sections are hidden until they have data.
+- **Manage response** (owner, 2026-12-24): only the AC-36 fields. S04 page 7 also lists the assigned room and the charges, and the owner approved a checked-in and checked-out stage (2026-12-05). Each comes with the feature that creates its data. Reason: nothing in 1b can check a guest in or add a charge, so the fields would always be empty.
+- **Closed branch or inactive room type** (owner, 2026-12-24): the link still works and shows the names. Reason: a closed branch keeps its reservations (schema section 7), and the guest must still see the booking. The usual lookups return 404 for these, so the manage view needs its own.
 - **Emails**: the code email and the confirmation email go through the existing outbox, English only. The code email can take up to 30 seconds to leave.
 - **Two manage tokens**: the emailed link and the claimed link are different tokens for the same reservation.
 
@@ -146,8 +151,12 @@ Six parts, backend first, each leaving a working site. The manage page comes bef
 | `content_hash` | SHA-256 of the file | Decided |
 | Marketing consent row | `marketing_opt_in`; source `BOOKING`; the accepted privacy version; IP and browser of the verify request | Decided |
 | Source, status, payment option | `ONLINE`, `PENDING`, `PAY_AFTER_CHECKOUT` | Decided |
-| Payment status on the manage page | Derived: Unpaid, paid 0, balance = total | Decided |
-| Branch, room type and theme names | The owning services | Decided |
+| Payment status on the manage page | Fixed until 1c: `UNPAID`, paid 0, balance = total | Decided |
+| Guests on the manage page | `adults` + `children` | Decided |
+| Price lines on the manage page (`nights`, `rateMinor`, `amountMinor`) | `reservation_nights`, grouped by rate | Decided |
+| Tax lines on the manage page (`code`, `name`, `amountMinor`, `inclusive`) | `reservation_tax_lines` | Decided |
+| Wrong link limit (10) | Owner, 2026-12-20; new `app.booking.wrong-manage-links-per-ip`, with the window from `app.booking.rate-limit-window` | Decided |
+| Branch, room type and theme names | The owning services; on the manage page the current names, whatever the status | Decided |
 | Client IP for rate limits | The same source as the sign-in rate limit | Decided |
 | "Today" and every expiry time | Injected `Clock` | Decided |
 | Guest language | `en` | Decided |
@@ -196,15 +205,16 @@ Part 3, verify and hand-off:
 - **AC-32**: The status endpoint returns only `OPEN` or `COMPLETED`. An unknown, expired or deleted intent returns 404. No response of create, new code, verify or status holds guest or booking data.
 - **AC-33**: The first claim on a completed intent returns a manage token and sets `claimed_at`. A second claim returns 409 `LINK_ALREADY_CLAIMED`, and a claim on an open intent returns 409 `CHECKOUT_NOT_COMPLETED`. Two claims at once give one token.
 - **AC-34**: The confirmation email goes to the guest with the reservation number and a working manage link. With SMTP down the booking still succeeds and the email waits in the outbox.
-- **AC-35**: Manage tokens are stored only as hashes and expire at the end of the check-out date plus 30 days, branch time. No token appears in a log.
+- **AC-35**: `guest_tokens` stores manage tokens only as hashes, and they expire at the end of the check-out date plus 30 days, branch time. The emailed link sits raw in `email_outbox.params` until the email is sent or given up, as booking codes do (owner, 2026-12-24). No token appears in a log.
 
 Part 4, manage view:
 
-- **AC-36**: A valid token returns the reservation number, status, payment status Unpaid, branch, room type, theme, dates, guests, the price breakdown, paid 0 and the balance. It returns no email or phone.
-- **AC-37**: An unknown, expired or other-purpose token returns the same 404. A token never returns another reservation.
+- **AC-36**: A valid token returns the reservation number, status, payment status Unpaid, branch, room type, theme, dates, guests, the price breakdown, paid 0 and the balance. The prices come from the reservation's own rows, so a later price or tax change does not alter them. It returns no guest name, email or phone, and no internal id.
+- **AC-37**: A missing, empty, malformed, unknown, expired, revoked or other-purpose token returns the same 404. A token never returns another reservation.
 - **AC-38**: The token works one second before its expiry and is refused after it.
-- **AC-39**: After 10 wrong links in 15 minutes from one IP, further requests from it return 429. Valid links are never counted.
+- **AC-39**: The first 10 wrong links in 15 minutes from one IP return 404. After that, every request from that IP returns 429 with `Retry-After`, valid links included. Valid links never use an attempt, and other IPs are not affected.
 - **AC-40**: Every 1b endpoint works signed out and identically for each staff role. State-changing ones need the CSRF token. No endpoint returns data by reservation number or reservation id.
+- **AC-48**: A valid link still returns the booking, with its names, after the branch or the room type becomes `INACTIVE`.
 
 Parts 5 and 6, frontend:
 
@@ -221,6 +231,7 @@ Parts 5 and 6, frontend:
 - Phone and country are required, as TC-006-02 says, although the columns allow null.
 - `/book` has no "special requests" field (S04 lists none), so that column stays empty.
 - The manage token travels to the API in a request header, never in an API URL, so it cannot land in an access log.
+- Opening the manage link writes no audit entry, because it changes nothing.
 - The claim window is 1 to 2 hours. After that the confirmed page says "check your email"; the emailed link still works.
 - A reload of `/book` starts a new intent. The intent id is not stored in the browser.
 - Signed-in staff who use `/book` are treated as guests (`ONLINE`, no employee).
@@ -233,6 +244,7 @@ Parts 5 and 6, frontend:
 
 - **Final legal text** (owner): needed for production only. `docs/legal-text-draft.md` still has parts in brackets. It does not block 1b on dev.
 - **Code hash key** (owner): add the new secret to the env files before Part 2 runs.
+- **Raw manage link in the outbox** (owner, in 1d): accepted for 1b (AC-35). Look at it again when the link can cancel a booking.
 - **Docs sync after the build**: S04 page 4 (checks at submit) and page 6 (the confirmed page shows no summary), S08 (rate limits, cleanup interval).
 - **Known limits until 1d**: test bookings never free their rooms, so reset the dev database when a branch sells out. A guest who loses both the page and the email has no recovery until staff resend (Phase 2) or booking history (1e).
 
@@ -259,6 +271,12 @@ Backend first in each part. One branch per part, the same name in both repos for
    3. `admin`: the marketing consent row. `auth`: manage tokens. `audit`: a guest entry
    4. The confirmation email template; the status and claim endpoints
    5. Tests for AC-21 to AC-35, the concurrency tests (AC-27, AC-28) first
-4. **Manage view** (backend): the endpoint, the wrong-link limiter, tests for AC-36 to AC-40
+4. **Manage view** (backend, from `main` after Part 3 is merged):
+   1. `config`: the new setting, and a check on `RateLimitBuckets` that uses no attempt
+   2. `auth`: `ManageTokenService` finds the reservation id of a live `MANAGE` token
+   3. `branches` and `rooms`: name lookups that ignore status
+   4. `reservations`: the response DTO, the night and tax line queries, the service, the limiter and the controller
+   5. Open the `GET` route in `SecurityConfig`
+   6. Tests for AC-36 to AC-40 and AC-48; AC-40 covers every 1b endpoint, signed out and for each staff role. Then `./mvnw verify`, the test case rows and the tracker
 5. **Manage and confirmed pages** (frontend): AC-41 to AC-43
 6. **`/book` and the code step** (frontend): AC-44 to AC-47, then the test case rows in `context/test-cases.md` and the tracker

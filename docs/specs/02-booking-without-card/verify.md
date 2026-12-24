@@ -34,4 +34,4 @@ Part 3, verify and hand-off (AC-21 to AC-35). Run the backend with `.\mvnw.cmd s
 
 ## Acceptance-criteria coverage
 - AC-21 step 1 of UI and tc009_02 · AC-22 step 2, Value sourcing 1, tc006_11 · AC-23 step 3, tc009_04, tc009_07 · AC-24 step 4, tc009_05 · AC-25 steps 5 and 6, tc006_12 · AC-26 step 7, tc006_13 · AC-27 tc006_14 · AC-28 tc009_06 · AC-29 step 8, tc019_01 · AC-30 step 9, Value sourcing 2, tc006_15 · AC-31 step 10, tc006_16 · AC-32 step 11, tc006_17 · AC-33 step 12, tc006_18 · AC-34 steps 13 and 14, tc011_01, tc011_04 · AC-35 step 15, Value sourcing 3, tc012_04
-- AC-1 to AC-20 (Parts 1 and 2) and AC-36 to AC-47 (Parts 4 to 6) have no steps here yet
+- AC-1 to AC-20 (Parts 1 and 2) and AC-36 to AC-48 (Parts 4 to 6) have no steps here yet
