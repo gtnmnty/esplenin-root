@@ -16,7 +16,7 @@ Part 3, verify and hand-off (AC-21 to AC-35). Run the backend with `.\mvnw.cmd s
 - [ ] Verify the same completed intent again (right or wrong code) → 204, and no second reservation, no extra email, no inventory change → AC-31
 - [ ] `GET /api/v1/checkout-intents/{id}` → `{"status":"OPEN"}` before verify and `{"status":"COMPLETED"}` after, nothing else in the body; an unknown id → 404 → AC-32
 - [ ] `POST /api/v1/checkout-intents/{id}/manage-link` on an open intent → 409 `CHECKOUT_NOT_COMPLETED`; after verify → 200 `{"token":"..."}` and `claimed_at` set; a second call → 409 `LINK_ALREADY_CLAIMED` → AC-33
-- [ ] Mailpit shows the "Your Esplenin booking is received" email to the guest with the reservation number and a `/manage/<token>` link; after it is sent, its `email_outbox.params` is `{}` → AC-34
+- [ ] Mailpit shows the "Your Esplenin booking is received" email to the guest with the reservation number and a `/manage#token=<token>` link; after it is sent, its `email_outbox.params` is `{}` → AC-34
 - [ ] Stop Mailpit, verify a new intent → still 204 and the confirmation email waits as `PENDING` in `email_outbox`; start Mailpit → it is sent on a later run → AC-34
 - [ ] `guest_tokens` holds two `MANAGE` rows for the reservation, 64 hex characters each, both expiring at 00:00 Manila time 31 days after the check-out date; neither raw token (from the email or the claim) appears in the app log → AC-35
 
@@ -45,7 +45,26 @@ Same backend as above. First book a stay in Manila and claim its link (Part 3 st
 - [x] `.\mvnw.cmd test -Dtest=ManageBookingTests` in `hotel-reservation/` → 14 tests pass → AC-36 to AC-40, AC-48
 - [x] `.\mvnw.cmd clean verify` in `hotel-reservation/` → BUILD SUCCESS (457 tests on 2026-12-24) → all
 
+## Part 5, manage and confirmed pages (AC-41 to AC-43, AC-49 to AC-51)
+Backend with the demo data on 8081, Mailpit, and `pnpm dev` in `frontend/`. `/book` cannot book yet (Part 6), so create and verify the intent through the API as in the steps above. Ticked steps ran on 2026-12-24.
+
+- [x] Open `/booking/<intent id>/confirmed` before the code is verified → "This booking was not finished", no booking data → AC-43
+- [x] Verify the code, open the same address → one `POST .../manage-link`, then `/manage` with the banner: reservation number, Pending text and the email note. The address ends as `/manage#token=<token>`, without `&new=1` → AC-42, AC-43
+- [x] Read the page → number, both chips, branch, room type, theme, dates, guests, nights, added tax, included tax note, total, paid and balance show; no assigned room, history or review → AC-41
+- [x] Compare the amounts with the body of `GET /api/v1/manage/booking` in the browser tools → the same → AC-41
+- [x] Reload → same booking, no banner → AC-42
+- [x] Open the confirmed address again → "Check your email" → AC-43
+- [x] Open the link of the confirmation email in Mailpit → `/manage#token=<token>` opens the booking without a banner → AC-42, AC-50
+- [x] Search the request URLs of the hand-off for the claimed token, and the backend log and the `pnpm dev` output for both tokens → none → AC-50
+- [x] Press Tab, then Enter on "Skip to content" → the booking stays, and the address holds the token again → AC-42
+- [x] Set the reservation to `CANCELLED`, then `NO_SHOW` in the database → chip and reason show, Pay balance and Cancel are off, Invoice still answers "not available yet" → AC-51
+- [x] Stop the backend, open the link → retry state; start it, press "Try again" → the booking, without a reload → AC-49
+- [x] `pnpm exec playwright test e2e/manage-pages.spec.ts` in `frontend/` → 8 tests pass, no backend needed → AC-41 to AC-43, AC-49 to AC-51
+- [x] `pnpm lint` and `pnpm build` in `frontend/` with no backend → both pass → AC-46 (Part 5 pages)
+- [x] `.\mvnw.cmd clean verify` in `hotel-reservation/` → BUILD SUCCESS (458 tests) → AC-50
+
 ## Acceptance-criteria coverage
 - AC-21 step 1 of UI and tc009_02 · AC-22 step 2, Value sourcing 1, tc006_11 · AC-23 step 3, tc009_04, tc009_07 · AC-24 step 4, tc009_05 · AC-25 steps 5 and 6, tc006_12 · AC-26 step 7, tc006_13 · AC-27 tc006_14 · AC-28 tc009_06 · AC-29 step 8, tc019_01 · AC-30 step 9, Value sourcing 2, tc006_15 · AC-31 step 10, tc006_16 · AC-32 step 11, tc006_17 · AC-33 step 12, tc006_18 · AC-34 steps 13 and 14, tc011_01, tc011_04 · AC-35 step 15, Value sourcing 3, tc012_04
 - AC-36 Part 4 steps 1 and 6, tc012_01, tc012_08 · AC-37 step 2, tc012_01 · AC-38 step 4, tc012_02 · AC-39 steps 3 and 7, tc012_06 · AC-40 step 2, tc006_20, tc012_03, tc012_05 · AC-48 step 5, tc012_07
-- AC-1 to AC-20 (Parts 1 and 2) and AC-41 to AC-47 (Parts 5 and 6) have no steps here yet
+- AC-41 Part 5 steps 3 and 4 · AC-42 steps 2, 5, 7 and 9 · AC-43 steps 1, 2 and 6, tc012_03 · AC-49 step 11 · AC-50 steps 7 and 8 · AC-51 step 10 · all six also in `manage-pages.spec.ts`
+- AC-1 to AC-20 (Parts 1 and 2) and AC-44 to AC-47 and AC-52 to AC-57 (Part 6) have no steps here yet
