@@ -16,9 +16,7 @@
 # Unrelated third-party skills (not part of the project workflow)
 .claude/skills/motion-showreel/
 .claude/skills/gpt-image-2/
-.claude/skills/web-video-presentation/
 .claude/skills/beautiful-article/
-.claude/skills/web-design-engineer/
 .claude/skills/kb-retriever/
 
 # Local session notes
