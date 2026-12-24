@@ -63,8 +63,26 @@ Backend with the demo data on 8081, Mailpit, and `pnpm dev` in `frontend/`. `/bo
 - [x] `pnpm lint` and `pnpm build` in `frontend/` with no backend → both pass → AC-46 (Part 5 pages)
 - [x] `.\mvnw.cmd clean verify` in `hotel-reservation/` → BUILD SUCCESS (458 tests) → AC-50
 
+## Part 6, /book and the code step (AC-44 to AC-47, AC-52 to AC-57)
+Backend with the demo data on 8081, Mailpit, and `pnpm dev` in `frontend/`. Ticked steps ran on 2026-12-24 against a throwaway database.
+
+- [x] `pnpm exec playwright test e2e/booking-flow.spec.ts` (set `MAILPIT_URL` when Mailpit is not on 8025) → one real booking with a new email, the code from Mailpit, then `/manage` with the banner → AC-47, AC-45
+- [x] `pnpm exec playwright test e2e/booking-pages.spec.ts` → 49 tests pass; the backend draws the page, every POST is mocked → AC-44, AC-45, AC-52 to AC-57
+- [x] Open `/book` for a Kyoto room → one message says the hotel cannot be booked online yet, the button is off → AC-52
+- [x] Open `/book` with a badly written and with an unknown room type id → 404 for both, the badly written one also with the backend stopped → AC-44
+- [x] Fill the form, then make another terms version current in the database and submit → 409, the message asks to accept again, the box is unticked, the form stays filled, and the next request carries the new version id → AC-55
+- [x] Fill the form, then turn pay after checkout off for the branch in the database and submit → 409, the option disappears, the button is off, the form stays filled → AC-55
+- [x] Fill the form, freeze the database, submit with a `LEGAL_VERSION_CHANGED` answer, then unfreeze it and press "Try again" → the retry state, then the form filled as before with the box unticked → AC-55
+- [x] Leave one legal document without a current version → "Booking is not available" and no form; `legal-unpublished.spec.ts` checks it too when every version is dated in the future → AC-44
+- [x] Set every night of the room type to fully booked → "This room is sold out" on `/book` and `/book/payment` → AC-44
+- [x] Stop the backend → both pages show the retry state and "Try again"; `legal-down.spec.ts` checks it too → AC-44
+- [x] Search the backend log for the guest's email and phone → none → AC-53
+- [x] `pnpm lint` and `pnpm build` in `frontend/` with no backend → both pass; no booking page imports sample data → AC-46
+- [ ] Go through `/book` and the dialog with a screen reader → messages and the new code notice are read out → AC-45, AC-55
+
 ## Acceptance-criteria coverage
 - AC-21 step 1 of UI and tc009_02 · AC-22 step 2, Value sourcing 1, tc006_11 · AC-23 step 3, tc009_04, tc009_07 · AC-24 step 4, tc009_05 · AC-25 steps 5 and 6, tc006_12 · AC-26 step 7, tc006_13 · AC-27 tc006_14 · AC-28 tc009_06 · AC-29 step 8, tc019_01 · AC-30 step 9, Value sourcing 2, tc006_15 · AC-31 step 10, tc006_16 · AC-32 step 11, tc006_17 · AC-33 step 12, tc006_18 · AC-34 steps 13 and 14, tc011_01, tc011_04 · AC-35 step 15, Value sourcing 3, tc012_04
 - AC-36 Part 4 steps 1 and 6, tc012_01, tc012_08 · AC-37 step 2, tc012_01 · AC-38 step 4, tc012_02 · AC-39 steps 3 and 7, tc012_06 · AC-40 step 2, tc006_20, tc012_03, tc012_05 · AC-48 step 5, tc012_07
 - AC-41 Part 5 steps 3 and 4 · AC-42 steps 2, 5, 7 and 9 · AC-43 steps 1, 2 and 6, tc012_03 · AC-49 step 11 · AC-50 steps 7 and 8 · AC-51 step 10 · all six also in `manage-pages.spec.ts`
-- AC-1 to AC-20 (Parts 1 and 2) and AC-44 to AC-47 and AC-52 to AC-57 (Part 6) have no steps here yet
+- AC-44 Part 6 steps 2, 4, 8, 9 and 10 · AC-45 steps 1 and 2 · AC-46 step 12 · AC-47 step 1 · AC-52 steps 2 and 3 · AC-53 steps 2 and 11 · AC-54, AC-56 and AC-57 step 2 · AC-55 steps 2, 5, 6 and 7 · tests TC-006-21 to TC-006-46
+- AC-1 to AC-20 (Parts 1 and 2) have no steps here yet
