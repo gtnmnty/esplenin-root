@@ -119,8 +119,17 @@ Scope items: 6, 7, 8, 9, 15, 22
 | TC-006-08 | 6 | Creating an intent needs an Idempotency-Key that is a UUID (else 400) and the CSRF token | Integration | Must | PASSING | Spec 02 AC-40 (part). CheckoutIntentTests |
 | TC-006-09 | 6 | A new code for an intent 24 hours old or older is 410 CHECKOUT_EXPIRED (one second before still works), an unknown intent is 404, and a completed intent gets 204 with nothing sent | Integration | Must | PASSING | Spec 02 AC-19. CheckoutIntentTests with MutableClock. Verify gets the same 410 in Part 3 |
 | TC-006-10 | 6 | A create refused by the IP limit does not use up one of the email's tries: after the IP is full, the same email still creates from another IP | Integration | Should | PASSING | Audit 10 L-3 (IP checked first). CheckoutIntentTests |
+| TC-006-11 | 6 | The reservation carries the price frozen on the intent, nights and tax lines included, even when the room price or a tax rate changed after step 1 | Integration | Must | PASSING | Spec 02 AC-22. CheckoutVerifyTests |
+| TC-006-12 | 6 | At verify, a check-in now in the past, an inactive room type, a closed branch, pay after checkout turned off, an outstanding balance or a reached unpaid limit each refuse with their own code; nothing is booked, no night is claimed and the same code still works once the rule passes | Integration | Must | PASSING | Spec 02 AC-25. CheckoutVerifyTests with MutableClock |
+| TC-006-13 | 6 | A night that filled up after step 1 refuses the verify with 409 ROOM_UNAVAILABLE and no night of the stay stays claimed | Integration | Must | PASSING | Spec 02 AC-26. CheckoutVerifyTests |
+| TC-006-14 | 6 | Many guests verifying for the last room of a type at once make exactly one reservation; `booked_rooms` never passes `total_rooms` | Concurrency | Must | PASSING | Spec 02 AC-27, 6 threads. CheckoutVerifyTests. The card version with 50 guests and refunds is TC-008-09 (1c) |
+| TC-006-15 | 6 | The reservation number is `<branch code>-<booking date yyMMdd, branch time>-<4 characters without 0 O 1 I L>`; a clash with an existing number is retried and both bookings succeed | Integration | Must | PASSING | Spec 02 AC-30. CheckoutVerifyTests (a spy forces the clash: 4 clashes still book, the fifth gives up with nothing booked and the code live; a UTC date that differs from Manila's) |
+| TC-006-16 | 6 | Verify on a completed intent answers 204 and books nothing more, also when the same code is sent several times at once | Concurrency | Must | PASSING | Spec 02 AC-31. CheckoutVerifyTests |
+| TC-006-17 | 6 | The checkout status returns only OPEN or COMPLETED; an unknown, expired or deleted intent is 404; verify on an expired intent is 410 and on an unknown one 404; no response of verify or status holds guest or booking data | Integration | Must | PASSING | Spec 02 AC-19 (verify part: books one second before 24 hours, 410 at 24 hours; an intent that expires during a number clash retry is 410 with nothing booked and the code live), AC-32. CheckoutVerifyTests with MutableClock |
+| TC-006-18 | 6 | The first claim on a completed intent returns a manage token and sets `claimed_at`; a second claim is 409 LINK_ALREADY_CLAIMED, a claim on an open intent 409 CHECKOUT_NOT_COMPLETED, an unknown intent 404; four claims at once give one token | Concurrency | Must | PASSING | Spec 02 AC-33. CheckoutVerifyTests; an open intent past its life is 404 and stays unclaimed |
+| TC-006-19 | 6 | Verify and the manage link claim need the CSRF token; a code that is not digits is 400 VALIDATION_FAILED and books nothing | Integration | Should | PASSING | Spec 02 AC-40 (part). CheckoutVerifyTests |
 | TC-007-01 | 7 | Booking is refused unless terms, privacy policy and cancellation policy are accepted | Integration | Must | PASSING | Spec 02 AC-8, AC-13 at step 1: a missing version id is 400 (tc006_02 field matrix), an old or other-type one 409. The reservation copies the intent's ids in Part 3. CheckoutIntentTests |
-| TC-007-02 | 7 | The accepted version of each document is stored with the reservation | Integration | Must | NOT WRITTEN |  |
+| TC-007-02 | 7 | The accepted version of each document is stored with the reservation | Integration | Must | PASSING | Spec 02 AC-21: the reservation copies the intent's three version ids and `terms_accepted_at`. CheckoutVerifyTests tc009_02 |
 | TC-007-03 | 7 | The legal list returns id, type, version and effective date of the current version of each document, no text, hash or URL; a future-dated version is hidden until its instant, then replaces the older one; a type with no version is left out; two rows with the same date give a stable answer | Integration | Must | PASSING | Spec 02 AC-1. LegalDocumentApiTests |
 | TC-007-04 | 7 | One legal document returns its current version and text sections (with the table when present), no hash or URL; a file that changed after its row was stored is never served | Integration | Must | PASSING | Spec 02 AC-2. LegalDocumentApiTests, LegalDocumentReaderTests |
 | TC-007-05 | 7 | An unknown, wrong-case or no-current-version document type returns 404 NOT_FOUND; both legal reads work signed out and a deeper path is not open | Integration | Must | PASSING | Spec 02 AC-2. LegalDocumentApiTests |
@@ -145,13 +154,13 @@ Scope items: 6, 7, 8, 9, 15, 22
 | TC-008-06 | 8 | Down payment amount stays frozen; later changes adjust the balance, not the down payment | Integration | Should | NOT WRITTEN |  |
 | TC-008-07 | 8 | No raw card number, expiry or CVV appears in any request, log or database column | Integration | Must | NOT WRITTEN | Scan logs and schema |
 | TC-008-08 | 8 | The same booking or payment request with the same idempotency key creates one reservation | Integration | Must | NOT WRITTEN | Intent-level idempotency is TC-006-07 (passing). One reservation per key needs Part 3 and Phase 1c |
-| TC-009-01 | 9 | Pay after checkout is offered only when the branch allows it and the email has no outstanding balance | Integration | Must | PASSING | Spec 02 AC-10, AC-11 at step 1; balance details in TC-022-01. The re-check at verify comes in Part 3. CheckoutIntentTests |
-| TC-009-02 | 9 | A correct 6-digit email code creates a Pending reservation | Integration | Must | NOT WRITTEN |  |
+| TC-009-01 | 9 | Pay after checkout is offered only when the branch allows it and the email has no outstanding balance | Integration | Must | PASSING | Spec 02 AC-10, AC-11 at step 1; balance details in TC-022-01. The re-check at verify is TC-006-12. CheckoutIntentTests, CheckoutVerifyTests |
+| TC-009-02 | 9 | A correct 6-digit email code creates a Pending reservation | Integration | Must | PASSING | Spec 02 AC-21: one transaction books a Pending online pay-after-checkout reservation with its nights, tax lines and `booked_rooms`, completes the intent, uses the code, queues the confirmation email and writes a guest audit entry. CheckoutVerifyTests |
 | TC-009-03 | 9 | The code expires after 10 minutes | Unit | Must | PASSING | Spec 02 AC-23. EmailCodeTests with MutableClock; the test is Integration |
-| TC-009-04 | 9 | A wrong code can be retried; the correct code still works within 10 minutes while fewer than 5 wrong guesses were made | Integration | Must | PASSING | Spec 02 AC-23, through EmailCodeService.verify; the verify endpoint comes in Part 3. EmailCodeTests |
-| TC-009-05 | 9 | Code verification is rate limited per email and IP | Integration | Must | NOT WRITTEN | In addition to the per-code and per-intent limits (TC-009-07, TC-009-08) |
-| TC-009-06 | 9 | A third active unpaid reservation by the same email is refused; staff bookings are exempt | Integration | Must | NOT WRITTEN | The guest part is written and passing at step 1 (Spec 02 AC-12: CheckoutIntentTests tc009_06_*). The staff exemption waits for staff booking (Phase 2); the re-check at verify comes in Part 3 |
-| TC-009-07 | 9 | The 5th wrong guess revokes the code; the correct code is refused afterwards and a new code is needed | Integration | Must | PASSING | Spec 02 AC-23. EmailCodeTests, including 8 wrong guesses at once |
+| TC-009-04 | 9 | A wrong code can be retried; the correct code still works within 10 minutes while fewer than 5 wrong guesses were made | Integration | Must | PASSING | Spec 02 AC-23. EmailCodeTests; through the verify endpoint, CheckoutVerifyTests |
+| TC-009-05 | 9 | Code verification is rate limited per email and IP | Integration | Must | PASSING | Spec 02 AC-24: the eleventh verify for one IP and email together is 429 with Retry-After; another IP, or another email from the same IP, is not blocked, and the window frees it. CheckoutVerifyTests with MutableClock. In addition to the per-code and per-intent limits (TC-009-07, TC-009-08) |
+| TC-009-06 | 9 | A third active unpaid reservation by the same email is refused; staff bookings are exempt | Integration | Must | NOT WRITTEN | The guest part is written and passing: at step 1 (Spec 02 AC-12: CheckoutIntentTests tc009_06_*), again at verify (TC-006-12), and two verifies of one email at once give one booking (AC-28, CheckoutVerifyTests). The staff exemption waits for staff booking (Phase 2) |
+| TC-009-07 | 9 | The 5th wrong guess revokes the code; the correct code is refused afterwards and a new code is needed | Integration | Must | PASSING | Spec 02 AC-23. EmailCodeTests, including 8 wrong guesses at once; through the verify endpoint, CheckoutVerifyTests |
 | TC-009-08 | 9 | A fourth code request for the same checkout intent within 15 minutes is refused; a new code revokes the old one | Integration | Must | PASSING | Spec 02 AC-18. EmailCodeTests, CheckoutIntentTests |
 | TC-009-09 | 9 | The email code has 6 digits, `guest_tokens` holds only its keyed hash, no response returns it, and the code email goes to the guest with the code and its life, after which the stored copy is cleared | Integration | Must | PASSING | Spec 02 AC-17 as amended 2026-12-23 (the raw code may sit in `email_outbox.params` until the email leaves). EmailCodeTests, CheckoutIntentTests |
 | TC-009-10 | 9 | No code and no code hash appear in the logs while codes are issued, replaced, guessed wrong, used and emailed | Integration | Must | PASSING | Spec 02 AC-17. EmailCodeTests with OutputCaptureExtension |
@@ -159,7 +168,7 @@ Scope items: 6, 7, 8, 9, 15, 22
 | TC-009-12 | 9 | `app.booking.max-code-guesses` must be 1 to 5 (`guest_tokens.attempts` CHECK 0 to 5); 0 or 6 stops startup | Unit | Should | PASSING | AppPropertiesTests |
 | TC-015-01 | 15 | Guest pays the remaining balance online; payment status becomes Paid | Integration | Must | NOT WRITTEN |  |
 | TC-015-02 | 15 | A down payment guest pays only the difference after a staff change | Integration | Should | NOT WRITTEN |  |
-| TC-022-01 | 22 | A guest with an outstanding balance cannot start a new booking at any branch | Integration | Must | PASSING | Spec 02 AC-11 at step 1. CheckoutIntentTests, OutstandingBalanceTests (any branch; settled and written off pass; case-insensitive; the message reveals nothing). The re-check at verify comes in Part 3 |
+| TC-022-01 | 22 | A guest with an outstanding balance cannot start a new booking at any branch | Integration | Must | PASSING | Spec 02 AC-11 at step 1. CheckoutIntentTests, OutstandingBalanceTests (any branch; settled and written off pass; case-insensitive; the message reveals nothing). The re-check at verify is TC-006-12 (CheckoutVerifyTests) |
 
 ## Guest: Manage, Cancel and History
 
@@ -168,15 +177,15 @@ Scope items: 10, 11, 12, 13, 14, 16, 18, 19, 20
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-010-01 | 10 | Reservation page shows the correct status: Pending, Approved, Cancelled or No Show | E2E | Must | NOT WRITTEN |  |
-| TC-011-01 | 11 | Confirmation email is sent with the private manage link | Integration | Must | NOT WRITTEN | Mailpit in dev |
+| TC-011-01 | 11 | Confirmation email is sent with the private manage link | Integration | Must | PASSING | Spec 02 AC-34: the email goes to the guest with the reservation number and a link whose token is a live manage token of the booking; the stored link is cleared once sent. CheckoutVerifyTests with a mocked mail sender; Mailpit in dev |
 | TC-011-02 | 11 | Approval, cancellation, refund and charge-added emails are sent on the matching event | Integration | Should | NOT WRITTEN |  |
 | TC-011-03 | 11 | Check-in reminder is queued around 09:00 branch time for tomorrow's arrivals; review request is sent after checkout | Integration | Should | NOT WRITTEN | Controllable clock |
-| TC-011-04 | 11 | When SMTP is down, emails wait in the outbox and retry; booking still works | Integration | Should | NOT WRITTEN |  |
+| TC-011-04 | 11 | When SMTP is down, emails wait in the outbox and retry; booking still works | Integration | Should | PASSING | Spec 02 AC-34: with the mail server refusing, verify still books and the confirmation email stays PENDING after its first attempt. CheckoutVerifyTests; retry timing in EmailOutboxTests |
 | TC-011-05 | 11 | Emails are sent in the guest's language | Integration | Should | NOT WRITTEN |  |
 | TC-012-01 | 12 | A valid manage token shows the booking; a wrong token or another reservation's token is refused | Integration | Must | NOT WRITTEN |  |
 | TC-012-02 | 12 | The manage link works until 30 days after checkout and is refused after | Unit | Must | NOT WRITTEN | Controllable clock |
 | TC-012-03 | 12 | The confirmation page shows no data when opened by reservation number | Integration | Must | NOT WRITTEN |  |
-| TC-012-04 | 12 | Tokens are stored hashed and never appear in logs, Sentry or PostHog on /manage and /history | Integration | Must | NOT WRITTEN |  |
+| TC-012-04 | 12 | Tokens are stored hashed and never appear in logs, Sentry or PostHog on /manage and /history | Integration | Must | NOT WRITTEN | The issuing part is written and passing (Spec 02 AC-35: both manage tokens of a booking are stored as SHA-256 only, expire at the end of the check-out date plus 30 days in branch time, and neither reaches the logs through verify, claim and sending; CheckoutVerifyTests). /manage waits for Part 4, /history for 1e, Sentry and PostHog for later |
 | TC-013-01 | 13 | History-link request emails a link only to that address; link is valid 30 days | Integration | Must | NOT WRITTEN |  |
 | TC-013-02 | 13 | History page lists only bookings under that email | Integration | Must | NOT WRITTEN |  |
 | TC-014-01 | 14 | Guest cancels a Pending reservation: full automatic refund, no fee | Integration | Must | NOT WRITTEN |  |
@@ -185,7 +194,7 @@ Scope items: 10, 11, 12, 13, 14, 16, 18, 19, 20
 | TC-014-04 | 14 | Stripe payments refund to the card, newest payment first; cash, transfer and external card get a Pending refund | Integration | Must | NOT WRITTEN |  |
 | TC-016-01 | 16 | Invoice and receipt PDF show correct amounts, taxes and currency | Integration | Should | NOT WRITTEN |  |
 | TC-018-01 | 18 | A review can only be left after checkout | Integration | Could | NOT WRITTEN |  |
-| TC-019-01 | 19 | Marketing consent is stored separately and can be withdrawn | Integration | Should | NOT WRITTEN |  |
+| TC-019-01 | 19 | Marketing consent is stored separately and can be withdrawn | Integration | Should | NOT WRITTEN | The booking part is written and passing (Spec 02 AC-29: opting in at booking writes one granted `BOOKING` row with the reservation, the privacy version, IP and browser; not opting in writes none; CheckoutVerifyTests). Withdrawal waits for its feature |
 | TC-020-01 | 20 | Data export request returns the guest's data as a file | Integration | Could | NOT WRITTEN |  |
 | TC-020-02 | 20 | Cancel after check-in, after checkout, or on a Cancelled or No Show booking is refused | Integration | Must | NOT WRITTEN |  |
 
@@ -427,8 +436,8 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
 | Guest: Search and Price | 57 | 4 | 3 | 50 | 0 |
-| Guest: Booking and Payment | 51 | 14 | 0 | 37 | 0 |
-| Guest: Manage, Cancel and History | 21 | 21 | 0 | 0 | 0 |
+| Guest: Booking and Payment | 60 | 11 | 0 | 49 | 0 |
+| Guest: Manage, Cancel and History | 21 | 19 | 0 | 2 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
 | Staff: Reservations and Changes | 21 | 21 | 0 | 0 | 0 |
 | Staff: Check-in, Check-out and Rooms | 13 | 13 | 0 | 0 | 0 |
@@ -439,6 +448,6 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
 | Access and Security | 14 | 9 | 1 | 4 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **292** | **169** | **5** | **118** | **0** |
+| **All** | **301** | **164** | **5** | **132** | **0** |
 
-Last updated: 2026-12-23 (TC-006-10 and TC-009-12 added for the review's two test gaps, passing; Phase 1b Part 2 test pass: TC-006-04 to TC-006-09, TC-007-18 and TC-009-09 to TC-009-11 added; TC-006-01, TC-006-02, TC-007-01, TC-008-03, TC-009-01, TC-009-03, TC-009-04, TC-009-07, TC-009-08 and TC-022-01 now passing; TC-006-03, TC-008-08 and TC-009-06 partly written, rest waits for later parts; earlier, 2026-12-20: TC-007-15 to TC-007-17 added for legal text 1.0 and the table checks, passing; earlier: TC-007-14 for the legal pages with no published version, passing; Phase 1b Part 1 legal documents test pass, TC-007-03 to TC-007-13, all 11 passing, TC-007-13 checked by hand)
+Last updated: 2026-12-24 (/test on Part 3: edge tests added to TC-006-15, TC-006-17, TC-006-18 and TC-009-05, no status change; Phase 1b Part 3 verify and hand-off: TC-006-11 to TC-006-19 added, passing; TC-007-02, TC-009-02, TC-009-05, TC-011-01 and TC-011-04 now passing; TC-009-06, TC-012-04 and TC-019-01 partly written; earlier, 2026-12-23: TC-006-10 and TC-009-12 added for the review's two test gaps, passing; Phase 1b Part 2 test pass: TC-006-04 to TC-006-09, TC-007-18 and TC-009-09 to TC-009-11 added; TC-006-01, TC-006-02, TC-007-01, TC-008-03, TC-009-01, TC-009-03, TC-009-04, TC-009-07, TC-009-08 and TC-022-01 now passing; TC-006-03, TC-008-08 and TC-009-06 partly written, rest waits for later parts; earlier, 2026-12-20: TC-007-15 to TC-007-17 added for legal text 1.0 and the table checks, passing; earlier: TC-007-14 for the legal pages with no published version, passing; Phase 1b Part 1 legal documents test pass, TC-007-03 to TC-007-13, all 11 passing, TC-007-13 checked by hand)

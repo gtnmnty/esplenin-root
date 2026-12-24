@@ -1,0 +1,37 @@
+# Verify: Booking Without a Card · spec 02 · updated 2026-12-24
+_Steps derived from spec 02 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
+
+Part 3, verify and hand-off (AC-21 to AC-35). Run the backend with `.\mvnw.cmd spring-boot:run` in `hotel-reservation/` (dev demo data, Mailpit on http://localhost:8025). Every POST needs the CSRF header: get it from `GET /api/v1/auth/csrf` and send the `__Host-XSRF-TOKEN` cookie value back as `X-XSRF-TOKEN`. Book Manila (Kyoto does not offer pay after checkout).
+
+## UI / manual
+- [ ] Create an intent with `POST /api/v1/checkout-intents` (pay after checkout, the three current legal ids from `GET /api/v1/legal-documents`), read the code in Mailpit, then `POST /api/v1/checkout-intents/{id}/verify` with `{"code":"<code>"}` → 204 with an empty body. In the database: one `PENDING`, `ONLINE`, `PAY_AFTER_CHECKOUT` reservation with `room_id` null, the intent's guest data and legal ids, one `reservation_nights` row per night, the tax lines, `booked_rooms` up by 1 on each night (not the check-out night), the intent `COMPLETED`, the code `consumed_at` set, a `RESERVATION_CREATED` audit row with `actor_type` `GUEST` → AC-21
+- [ ] Create an intent, raise the room type's `price_minor` in the database, then verify → the reservation's totals and nightly rates are the intent's, not the new price → AC-22
+- [ ] Verify with a wrong code 4 times → each 400 `CODE_INVALID`; then the right code → 204. On a new intent, 5 wrong codes then the right one → 400 `CODE_EXPIRED`. On a new intent, wait 10 minutes (or set the clock) and send the right code → 400 `CODE_EXPIRED` → AC-23
+- [ ] Send 10 verifies for one intent from one IP, then an eleventh → 429 `TOO_MANY_REQUESTS` with `Retry-After`; from another IP the same request is not 429 → AC-24
+- [ ] Create an intent, then before verifying turn pay after checkout off for Manila → 409 `PAYMENT_OPTION_NOT_OFFERED`; turn it back on. Repeat with an `OPEN` outstanding balance for the email (409 `OUTSTANDING_BALANCE`), the room type set `INACTIVE` (404), the branch set `INACTIVE` (404). After each refusal no reservation exists, `booked_rooms` is unchanged, and the same code still books once the rule is restored → AC-25
+- [ ] For an email with 2 active reservations at verify time → 409 `UNPAID_LIMIT_REACHED`, code still live → AC-25
+- [ ] Create an intent, then set `booked_rooms = total_rooms` on its second night → verify gives 409 `ROOM_UNAVAILABLE` and the first night's `booked_rooms` is unchanged → AC-26
+- [ ] With an opted in intent, verify → one `marketing_consents` row (granted, source `BOOKING`, the reservation id, the privacy version id, the request IP and browser); with an intent that did not opt in → no row → AC-29
+- [ ] The reservation number reads `MNL-<today in Manila, yyMMdd>-<4 characters>` with none of `0 O 1 I L` → AC-30
+- [ ] Verify the same completed intent again (right or wrong code) → 204, and no second reservation, no extra email, no inventory change → AC-31
+- [ ] `GET /api/v1/checkout-intents/{id}` → `{"status":"OPEN"}` before verify and `{"status":"COMPLETED"}` after, nothing else in the body; an unknown id → 404 → AC-32
+- [ ] `POST /api/v1/checkout-intents/{id}/manage-link` on an open intent → 409 `CHECKOUT_NOT_COMPLETED`; after verify → 200 `{"token":"..."}` and `claimed_at` set; a second call → 409 `LINK_ALREADY_CLAIMED` → AC-33
+- [ ] Mailpit shows the "Your Esplenin booking is received" email to the guest with the reservation number and a `/manage/<token>` link; after it is sent, its `email_outbox.params` is `{}` → AC-34
+- [ ] Stop Mailpit, verify a new intent → still 204 and the confirmation email waits as `PENDING` in `email_outbox`; start Mailpit → it is sent on a later run → AC-34
+- [ ] `guest_tokens` holds two `MANAGE` rows for the reservation, 64 hex characters each, both expiring at 00:00 Manila time 31 days after the check-out date; neither raw token (from the email or the claim) appears in the app log → AC-35
+
+## Value sourcing
+- [ ] Frozen price: change the price and a tax rate between step 1 and verify → the reservation copies `checkout_intents.quote`, not today's price → AC-22
+- [ ] Reservation date in the number: book at 16:30 UTC → the number carries the next day (Manila), not the UTC date → AC-30
+- [ ] Manage token expiry: a stay checking out on 2026-12-03 in Manila → `expires_at` is the end of 2027-01-02, that is 2027-01-03 00:00 +08:00 (16:00 UTC on 2027-01-02); change `app.booking.manage-link-grace` and the expiry moves with it → AC-35
+- [ ] Unpaid limit and verify rate limit come from settings: change `app.booking.max-active-unpaid` or `app.booking.verifies-per-ip-email` and the refusal moves → AC-24, AC-25
+- [ ] Consent IP: the row's `ip_address` is the client IP the backend sees (the frontend's forwarded header in staging), not the proxy's → AC-29
+
+## Commands
+- [ ] `.\mvnw.cmd test -Dtest=CheckoutVerifyTests` in `hotel-reservation/` → 27 tests pass → AC-21 to AC-35
+- [ ] `.\mvnw.cmd test -Dtest=CheckoutVerifyTests#tc006_14*+tc009_06*+tc006_16*+tc006_18*` → the race tests pass; run it a few times → AC-27, AC-28, AC-31, AC-33
+- [ ] `.\mvnw.cmd verify` in `hotel-reservation/` → BUILD SUCCESS (443 tests on 2026-12-24) → all
+
+## Acceptance-criteria coverage
+- AC-21 step 1 of UI and tc009_02 · AC-22 step 2, Value sourcing 1, tc006_11 · AC-23 step 3, tc009_04, tc009_07 · AC-24 step 4, tc009_05 · AC-25 steps 5 and 6, tc006_12 · AC-26 step 7, tc006_13 · AC-27 tc006_14 · AC-28 tc009_06 · AC-29 step 8, tc019_01 · AC-30 step 9, Value sourcing 2, tc006_15 · AC-31 step 10, tc006_16 · AC-32 step 11, tc006_17 · AC-33 step 12, tc006_18 · AC-34 steps 13 and 14, tc011_01, tc011_04 · AC-35 step 15, Value sourcing 3, tc012_04
+- AC-1 to AC-20 (Parts 1 and 2) and AC-36 to AC-47 (Parts 4 to 6) have no steps here yet
