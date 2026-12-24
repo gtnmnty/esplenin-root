@@ -32,6 +32,20 @@ Part 3, verify and hand-off (AC-21 to AC-35). Run the backend with `.\mvnw.cmd s
 - [ ] `.\mvnw.cmd test -Dtest=CheckoutVerifyTests#tc006_14*+tc009_06*+tc006_16*+tc006_18*` → the race tests pass; run it a few times → AC-27, AC-28, AC-31, AC-33
 - [ ] `.\mvnw.cmd verify` in `hotel-reservation/` → BUILD SUCCESS (443 tests on 2026-12-24) → all
 
+## Part 4, manage view (AC-36 to AC-40, AC-48)
+Same backend as above. First book a stay in Manila and claim its link (Part 3 steps), then send the token in the `X-Manage-Token` header. No CSRF header is needed for a GET.
+
+- [x] `GET /api/v1/manage/booking` with the claimed token, then with the token from the Mailpit email → both 200 with the same booking: number, `PENDING`, `UNPAID`, branch, room type and theme names, dates, guests, `priceLines`, `taxLines`, `paidMinor` 0 and `balanceMinor` equal to `totalMinor`. No guest name, email, phone or id in the body → AC-36
+- [x] Send no header, an empty one, a made-up token and the reservation number, each once → the same 404 `NOT_FOUND` every time → AC-37, AC-40
+- [x] Restart the backend, send 10 wrong tokens → each 404; the next request → 429 `TOO_MANY_REQUESTS` with `Retry-After`; the valid token from the same IP → 429 too. After 15 minutes the valid token gives 200 again (run on 2026-12-24 with `app.booking.rate-limit-window=20s`; at the default, `Retry-After` was 900) → AC-39
+- [x] In the database set the token's `expires_at` to one minute from now → 200 until then, 404 after → AC-38
+- [x] Set the branch and then the room type `INACTIVE` → the link still gives 200 with their names (set both back) → AC-48
+- [x] Value sourcing, prices: change the room type's `price_minor` and the tax rate, wait, open the link again → the same amounts as before → AC-36
+- [x] Value sourcing, limit: start the backend with `app.booking.wrong-manage-links-per-ip=2` → the third request after two wrong tokens is 429 → AC-39
+- [x] `.\mvnw.cmd test -Dtest=ManageBookingTests` in `hotel-reservation/` → 14 tests pass → AC-36 to AC-40, AC-48
+- [x] `.\mvnw.cmd clean verify` in `hotel-reservation/` → BUILD SUCCESS (457 tests on 2026-12-24) → all
+
 ## Acceptance-criteria coverage
 - AC-21 step 1 of UI and tc009_02 · AC-22 step 2, Value sourcing 1, tc006_11 · AC-23 step 3, tc009_04, tc009_07 · AC-24 step 4, tc009_05 · AC-25 steps 5 and 6, tc006_12 · AC-26 step 7, tc006_13 · AC-27 tc006_14 · AC-28 tc009_06 · AC-29 step 8, tc019_01 · AC-30 step 9, Value sourcing 2, tc006_15 · AC-31 step 10, tc006_16 · AC-32 step 11, tc006_17 · AC-33 step 12, tc006_18 · AC-34 steps 13 and 14, tc011_01, tc011_04 · AC-35 step 15, Value sourcing 3, tc012_04
-- AC-1 to AC-20 (Parts 1 and 2) and AC-36 to AC-48 (Parts 4 to 6) have no steps here yet
+- AC-36 Part 4 steps 1 and 6, tc012_01, tc012_08 · AC-37 step 2, tc012_01 · AC-38 step 4, tc012_02 · AC-39 steps 3 and 7, tc012_06 · AC-40 step 2, tc006_20, tc012_03, tc012_05 · AC-48 step 5, tc012_07
+- AC-1 to AC-20 (Parts 1 and 2) and AC-41 to AC-47 (Parts 5 and 6) have no steps here yet

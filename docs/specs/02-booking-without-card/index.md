@@ -3,7 +3,7 @@
 Status: Ratified
 Scope items: 6, 7, 9, 10, 12, 11 (confirmation email only)
 Date: 2026-12-20
-Revised: 2026-12-24 (Part 4 confirmed: AC-35, AC-36, AC-37 and AC-39 changed, AC-48 added)
+Revised: 2026-12-24 (Part 4 confirmed: AC-35, AC-36, AC-37 and AC-39 changed, AC-48 added; AC-37 and AC-39 reworded for refused header values)
 
 ## What we are building
 
@@ -101,6 +101,7 @@ All windows are 15 minutes. Bucket4j in memory, per instance, as for sign-in. Va
 - **Manage page counts only wrong links**: a guest with a real link is never blocked, even on shared hotel Wi-Fi. While an IP is blocked, valid links from it are refused too.
 - **Manage data loads from the browser through `/api/*`**, so the backend sees each guest's own IP.
 - **How wrong links are counted** (owner, 2026-12-24): the block is checked first, without using an attempt. Then the token is looked up, and only a wrong link uses an attempt.
+- **Refused header values** (owner, 2026-12-24): a token header with control characters is refused with 400 `BAD_REQUEST` by the server or Spring's firewall, before the block check and the lookup. It is not a wrong link and uses no attempt. Reason: a real token never holds such characters, and the answer reveals nothing.
 
 ### Reservation number
 
@@ -210,9 +211,9 @@ Part 3, verify and hand-off:
 Part 4, manage view:
 
 - **AC-36**: A valid token returns the reservation number, status, payment status Unpaid, branch, room type, theme, dates, guests, the price breakdown, paid 0 and the balance. The prices come from the reservation's own rows, so a later price or tax change does not alter them. It returns no guest name, email or phone, and no internal id.
-- **AC-37**: A missing, empty, malformed, unknown, expired, revoked or other-purpose token returns the same 404. A token never returns another reservation.
+- **AC-37**: A missing, empty, malformed, unknown, expired, revoked or other-purpose token returns the same 404. The one exception is a header value with control characters, which gets 400 `BAD_REQUEST`. A token never returns another reservation.
 - **AC-38**: The token works one second before its expiry and is refused after it.
-- **AC-39**: The first 10 wrong links in 15 minutes from one IP return 404. After that, every request from that IP returns 429 with `Retry-After`, valid links included. Valid links never use an attempt, and other IPs are not affected.
+- **AC-39**: The first 10 wrong links in 15 minutes from one IP return 404. After that, every request from that IP returns 429 with `Retry-After`, valid links included. A header value refused with 400 (AC-37) is not counted and stays 400. Valid links never use an attempt, and other IPs are not affected.
 - **AC-40**: Every 1b endpoint works signed out and identically for each staff role. State-changing ones need the CSRF token. No endpoint returns data by reservation number or reservation id.
 - **AC-48**: A valid link still returns the booking, with its names, after the branch or the room type becomes `INACTIVE`.
 
