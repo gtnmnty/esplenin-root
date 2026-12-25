@@ -65,7 +65,7 @@ This is the third of five Phase 1 parts: 1a search and price, 1b booking without
 - **Work happens inside the request, in one transaction** [Settled: schema table 28]. Stripe's guide says to answer quickly and do complex work later. The schema requires the event row and its changes to commit together. The work is a few SQL statements, so the request stays short. A failure rolls everything back and answers 500, and Stripe retries.
 - **Events handled in 1c** [Owner, decision 8]. `payment_intent.succeeded`, `refund.updated`, `refund.failed`. Every other type, including `payment_intent.payment_failed`, `payment_intent.canceled` and the dispute events, is recorded and answered 200 with no other change. Reason: a failed or cancelled card payment has no reservation to attach to, and disputes are Scope 52 in Phase 3.
 - **An event without `checkout_intent_id` is ignored** [Proposed]. It is recorded and answered 200. It is never refunded. Reason: a PaymentIntent this app did not create must not be touched.
-- **Snapshot events, endpoint API version equal to the SDK's** [Proposed]. The Stripe webhook endpoint is created with API version `2026-12-16.endive`, the version `stripe-java` 35.0.0 pins. If the event's object cannot be read, the handler answers 500 and logs an error. It never records such an event as handled.
+- **Snapshot events, endpoint API version equal to the SDK's** [Proposed]. The Stripe webhook endpoint is created with API version `2026-12-16.endive`, the version `stripe-java` 35.0.0 pins. If the event's object cannot be read, the handler answers 500 and logs an error. It never records such an event as handled. Seen on 2026-12-25: `stripe listen` without `--latest` sent `2026-05-27.dahlia` events, and every payment event got 500.
 
 #### Turning a paid intent into a reservation
 
@@ -254,7 +254,7 @@ Every endpoint below is public. "Public" means: no session is needed, and a sign
 - Stripe sends no receipt email, because `receipt_email` is never set.
 - Email texts follow the practice of the existing templates (`resources/i18n/email.properties`).
 - The 50-guest test runs against Testcontainers with a stubbed Stripe gateway. The k6 run on staging waits for staging (Phase 0 Part 5, deferred).
-- Card payment is exercised by hand with the Stripe CLI (`stripe listen --forward-to localhost:8081/api/v1/webhooks/stripe`). The Playwright card flow is run by hand and skips without Stripe keys.
+- Card payment is exercised by hand with the Stripe CLI (`stripe listen --latest --forward-to localhost:8081/api/v1/webhooks/stripe`; without `--latest` the app cannot read the events). The Playwright card flow is run by hand and skips without Stripe keys.
 - Spec 02 changes when Part 3 merges: its status endpoint line and AC-32 gain the third value. Until then they describe the running code.
 
 ### Owner decisions
@@ -345,7 +345,7 @@ Each part is one branch with the same name in the repo it touches. Merge in this
 3. `features/booking/stay.ts` and `book-form.tsx`: offer the options the quote and the branch allow, send the chosen option, and route a card option to `/book/payment`. `checkout-api.ts`: the start-payment call and its refusals.
 4. `app/book/payment/page.tsx`: remove the placeholder and the `?preview=` and `?pay=` switches. New `features/booking/payment-form.tsx`: the client component that starts payment, mounts Stripe's element, confirms, and shows each state.
 5. `messages/*/booking.json`: update `book.soon`, `noPayAfter` (line 646) and the `payment.*` and `taken.*` texts (line 702).
-6. `e2e/booking-pages.spec.ts`: replace the preview tests. New `e2e/card-booking-flow.spec.ts`, run by hand with the backend, Mailpit and `stripe listen`: AC-43 to AC-52.
+6. `e2e/booking-pages.spec.ts`: replace the preview tests. New `e2e/card-booking-flow.spec.ts`, run by hand with the backend, Mailpit and `stripe listen --latest`: AC-43 to AC-52.
 
 #### After the last part
 
@@ -394,13 +394,13 @@ Check each point before the part that uses it.
 
 - No test, build or app run was made for this spec. Every statement about the code comes from reading it.
 - The `.env` files were not opened, so it is unknown whether the Stripe variables already exist there.
-- Stripe's changelog says `allowed_payment_method_types` lists the types to accept (read during the Part 1 build). It does not say outright that `["card"]` keeps out Link and wallets. Check with test keys.
-- Whether Stripe sends `refund.updated` for a card refund that succeeds at once.
-- Settled in Part 2: `Webhook.constructEvent` accepts an injected clock, and an event of another API version cannot be read, so it answers 500. The version real events arrive with is still to be checked.
-- The Payment Element's behavior with `allowed_payment_method_types = ["card"]`: whether Link or wallets still appear, and the exact options to switch them off. Stripe's "accept a payment" page returned only an index, so its Elements variant was not read.
-- That `confirmPayment` with `redirect: "if_required"` never leaves the page for a card. Stripe's status page says the promise waits for authentication, which supports it, but the 3-D Secure page was not read.
+- Stripe's changelog says `allowed_payment_method_types` lists the types to accept (read during the Part 1 build). It does not say outright that `["card"]` keeps out Link and wallets. Settled on 2026-12-25 with test keys: the PaymentIntent's `payment_method_types` is `card` only.
+- Settled on 2026-12-25: Stripe sends `refund.updated` also for a card refund that succeeds at once.
+- Settled in Part 2: `Webhook.constructEvent` accepts an injected clock, and an event of another API version cannot be read, so it answers 500. Settled on 2026-12-25: events arrive in the version of the endpoint or listener, so a real endpoint must be created with `2026-12-16.endive`.
+- The Payment Element's behavior with `allowed_payment_method_types = ["card"]`: whether Link or wallets still appear, and the exact options to switch them off. Stripe's "accept a payment" page returned only an index, so its Elements variant was not read. Settled on 2026-12-25 in desktop Chrome: with the wallets option set to `never`, the form shows the card fields only.
+- That `confirmPayment` with `redirect: "if_required"` never leaves the page for a card. Stripe's status page says the promise waits for authentication, which supports it, but the 3-D Secure page was not read. Settled on 2026-12-25 for the test card 4000 0027 6000 3184: the check opens over the page.
 - That Stripe.js must be loaded from `js.stripe.com`. The security guide page returned the host lists but not that sentence.
 - Settled in Part 5: `@stripe/stripe-js` 10.5.1 builds and loads with React 19 and Next 16.
 - Whether Next's `experimental.sri` works with the bundler this project uses.
-- Which image, font and script hosts the existing pages load. Settled in Part 5: the pages and the real Stripe.js load with no policy error in the browser tests. Stripe's card form with a real key is still to be checked.
+- Which image, font and script hosts the existing pages load. Settled in Part 5: the pages and the real Stripe.js load with no policy error in the browser tests. Settled on 2026-12-25: Stripe's card form with a real test key also loads with no policy error.
 - `docs/specs/02-booking-without-card/verify.md` and `rationale.md`, `features/booking/code-dialog.tsx` and `EmailOutboxProcessor.java` were not read.
