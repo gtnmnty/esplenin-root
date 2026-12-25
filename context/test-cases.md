@@ -99,7 +99,7 @@ Scope items: 1, 2, 3, 4, 5, 17
 | TC-003-28 | 3 | With the backend down, the room page shows the error state and never "not found", and the homepage keeps its fixed content with one search message and no carousels | Manual | Should | MANUAL-PENDING | Spec 01 AC-40 and AC-44: needs the backend stopped, so CI does not run it |
 | TC-005-09 | 5 | The room page price box shows the quote's nightly price, each added tax line and the total unchanged; included taxes are listed, not added | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-41) |
 | TC-005-10 | 5 | Two tax lines with the same name both show in the price breakdown | Unit | Should | NOT WRITTEN | Spec 01 AC-41. Vitest is not installed and no demo branch has two taxes with one name |
-| TC-005-11 | 5 | The booking pages show the server's total and down payment for the stay, from the same quote as the room page | E2E | Must | PASSING | `booking-pages.spec.ts` (Spec 01 AC-41, audit M-1). With the backend stopped both pages show the "This page could not load" state (checked by hand). The confirmed and manage pages still use the sample preview |
+| TC-005-11 | 5 | The booking pages show the server's total and down payment for the stay, from the same quote as the room page | E2E | Must | PASSING | `booking-pages.spec.ts` (Spec 01 AC-41, audit M-1). With the backend stopped both pages show the "This page could not load" state (checked by hand). The amount due on `/book/payment` comes from start payment (TC-008-19) |
 | TC-017-03 | 17 | The homepage carousels show API rooms with prices in each branch's currency | E2E | Must | PASSING | `guest-pages.spec.ts` (AC-43). The fan keeps its other slides hidden, so the test checks they are in the page |
 | TC-017-04 | 17 | `/`, `/rooms` and the room page import no sample data, send no cookies to the backend and look the same signed out and for every staff role | Manual | Should | MANUAL-PENDING | Spec 01 AC-46: a code check, no test can see the import graph |
 
@@ -129,8 +129,8 @@ Scope items: 6, 7, 8, 9, 15, 22
 | TC-006-18 | 6 | The first claim on a completed intent returns a manage token and sets `claimed_at`; a second claim is 409 LINK_ALREADY_CLAIMED, a claim on an open intent 409 CHECKOUT_NOT_COMPLETED, an unknown intent 404; four claims at once give one token | Concurrency | Must | PASSING | Spec 02 AC-33. CheckoutVerifyTests; an open intent past its life is 404 and stays unclaimed |
 | TC-006-19 | 6 | Verify and the manage link claim need the CSRF token; a code that is not digits is 400 VALIDATION_FAILED and books nothing | Integration | Should | PASSING | Spec 02 AC-40 (part). CheckoutVerifyTests |
 | TC-006-20 | 6 | Every 1b endpoint (legal documents, create, new code, verify, status, manage link, manage booking) answers the same signed out and signed in as each of the four staff roles; each of the four POSTs is refused with CSRF_INVALID without the CSRF token | Integration | Must | PASSING | Spec 02 AC-40. ManageBookingTests, with real access cookies |
-| TC-006-21 | 6 | Pay in full and Down payment show their amounts, are off and say "Not available yet"; pay after checkout is chosen; nothing leads to /book/payment | E2E | Must | PASSING | Spec 02 AC-52. `booking-pages.spec.ts` |
-| TC-006-22 | 6 | A branch without pay after checkout gives one message, the button is off and nothing is sent | E2E | Must | PASSING | Spec 02 AC-52. `booking-pages.spec.ts` |
+| TC-006-21 | 6 | Pay in full, Down payment and Pay after checkout show their amounts and can be chosen; pay in full is chosen first; the button says "Continue to Payment" for a card and "Confirm booking" otherwise | E2E | Must | PASSING | Spec 03 AC-44, AC-45 (replaces Spec 02 AC-52). `booking-pages.spec.ts` |
+| TC-006-22 | 6 | A branch with full payment only offers that one option | E2E | Must | PASSING | Spec 03 AC-44 (replaces Spec 02 AC-52). `booking-pages.spec.ts` |
 | TC-006-23 | 6 | A missing or wrong field shows its error and sends no request; a phone needs + and 7 to 15 digits | E2E | Must | PASSING | Spec 02 AC-53. `booking-pages.spec.ts` |
 | TC-006-24 | 6 | The create request carries the guest, the stay, `PAY_AFTER_CHECKOUT`, the three current version ids and the marketing flag, and no price | E2E | Must | PASSING | Spec 02 AC-44, AC-53. `booking-pages.spec.ts` |
 | TC-006-25 | 6 | An unchanged repeat keeps the `Idempotency-Key`; a changed value, a refused verify or "Start again" makes a new one | E2E | Must | PASSING | Spec 02 AC-54. `booking-pages.spec.ts` |
@@ -173,14 +173,20 @@ Scope items: 6, 7, 8, 9, 15, 22
 | TC-007-16 | 7 | The shipped version 1.0 file of each document is read, the privacy retention table has two columns and nine rows of two cells, and the seed serves 1.0 as current | Integration | Should | PASSING | Spec 02 AC-2, AC-4. LegalDocumentReaderTests, DemoSeedTests. Mutation check: one changed byte in a 1.0 file stops the app from starting |
 | TC-007-17 | 7 | `/legal/privacy` renders the retention table of version 1.0 with its caption, column headers, every row and a focusable scroll region | E2E | Should | PASSING | Spec 02 AC-5. frontend/e2e/legal-pages.spec.ts, against the seeded backend; also seen in the browser |
 | TC-007-18 | 7 | Creating an intent with a legal version that is not current, of another type or not yet effective is 409 LEGAL_VERSION_CHANGED; with no current version of a type it is 503 BOOKING_UNAVAILABLE, which wins over a mismatch | Integration | Must | PASSING | Spec 02 AC-13. CheckoutIntentTests |
-| TC-008-01 | 8 | Successful card payment creates a Pending reservation after the webhook arrives | Integration | Must | NOT WRITTEN | Stripe test mode |
-| TC-008-02 | 8 | Failed or abandoned payment leaves no reservation | Integration | Must | NOT WRITTEN |  |
+| TC-008-01 | 8 | Successful card payment creates a Pending reservation after the webhook arrives | Integration | Must | PASSING | Spec 03 AC-16, signed test events, real Stripe not called. StripeWebhookTests |
+| TC-008-02 | 8 | Failed or abandoned payment leaves no reservation | Integration | Must | PASSING | Spec 03 AC-20. StripeWebhookTests |
 | TC-008-03 | 8 | Checkout intents are deleted after completion or after 24 hours | Integration | Should | PASSING | Spec 02 AC-20, hourly job. CheckoutIntentTests, CheckoutIntentCleanupJobTests. Card intents (1c) use the same rule |
-| TC-008-04 | 8 | Down payment of at least 30% of the grand total incl. taxes is accepted; below 30% is refused | Unit | Must | NOT WRITTEN |  |
-| TC-008-05 | 8 | Down payment is refused when the branch does not offer it | Integration | Must | NOT WRITTEN |  |
-| TC-008-06 | 8 | Down payment amount stays frozen; later changes adjust the balance, not the down payment | Integration | Should | NOT WRITTEN |  |
-| TC-008-07 | 8 | No raw card number, expiry or CVV appears in any request, log or database column | Integration | Must | NOT WRITTEN | Scan logs and schema |
-| TC-008-08 | 8 | The same booking or payment request with the same idempotency key creates one reservation | Integration | Must | NOT WRITTEN | Intent-level idempotency is TC-006-07 (passing). One reservation per key needs Part 3 and Phase 1c |
+| TC-008-04 | 8 | Down payment of at least 30% of the grand total incl. taxes is accepted; below 30% is refused | Unit | Must | PASSING | Spec 03 AC-2. The server computes the amount and the client cannot send one. CardCheckoutIntentTests |
+| TC-008-05 | 8 | Down payment is refused when the branch does not offer it | Integration | Must | PASSING | Spec 03 AC-3. CardCheckoutIntentTests |
+| TC-008-06 | 8 | Down payment amount stays frozen; later changes adjust the balance, not the down payment | Integration | Should | NOT WRITTEN | The frozen amount is tested (Spec 03 AC-2, CardCheckoutIntentTests). Later changes to a reservation arrive in Phase 2 |
+| TC-008-07 | 8 | No raw card number, expiry or CVV appears in any request, log or database column | Integration | Must | NOT WRITTEN | Logs, stored payload and columns are tested (Spec 03 AC-14, AC-25: StripeWebhookTests, StripeClientGatewayTests), and the page has no card input of its own (`payment-pages.spec.ts`). The request check is in `card-booking-flow.spec.ts`, not run yet: it needs Stripe test keys |
+| TC-008-08 | 8 | The same booking or payment request with the same idempotency key creates one reservation | Integration | Must | PASSING | TC-006-07 for the intent, Spec 03 AC-7 and AC-17 for the payment and the reservation. CardCheckoutIntentTests, StripeWebhookTests |
+| TC-008-16 | 8 | The refund job sends each waiting refund once with its row id; an outage leaves it for the next run, a refusal marks it FAILED | Integration | Must | PASSING | Spec 03 AC-29, AC-31. RefundJobTests, StripeClientGatewayTests, CheckoutIntentCleanupJobTests (its lock) |
+| TC-008-17 | 8 | Refund events finish a refund once, find a row whose Stripe id was not saved yet, and a failure is final | Integration | Must | PASSING | Spec 03 AC-30 to AC-32. StripeWebhookTests |
+| TC-008-18 | 8 | The confirmed page asks every 2 seconds for 60 seconds, then offers Try again; it claims the link once, and shows room gone and failed calls | E2E | Must | PASSING | Spec 03 AC-37 to AC-40. `manage-pages.spec.ts` |
+| TC-008-19 | 8 | `/book/payment` shows the server's amount and Stripe's form, sends one payment for a double click, and has a state for a declined card and for each refusal | E2E | Must | PASSING | Spec 03 AC-46 to AC-48, AC-50 to AC-52. `payment-pages.spec.ts`, with a stand-in for Stripe.js |
+| TC-008-20 | 8 | Every page has the content policy; the real Stripe.js loads under it and another script host is blocked | E2E | Must | PASSING | Spec 03 AC-43. `payment-pages.spec.ts` |
+| TC-008-21 | 8 | Stripe's test cards: paid, declined then paid, and 3-D Secure, each ending on the manage page | E2E | Must | MANUAL-PENDING | Spec 03 AC-47 to AC-49. `card-booking-flow.spec.ts` is written and not run yet: it needs the owner's Stripe test keys and `stripe listen` |
 | TC-009-01 | 9 | Pay after checkout is offered only when the branch allows it and the email has no outstanding balance | Integration | Must | PASSING | Spec 02 AC-10, AC-11 at step 1; balance details in TC-022-01. The re-check at verify is TC-006-12. CheckoutIntentTests, CheckoutVerifyTests |
 | TC-009-02 | 9 | A correct 6-digit email code creates a Pending reservation | Integration | Must | PASSING | Spec 02 AC-21: one transaction books a Pending online pay-after-checkout reservation with its nights, tax lines and `booked_rooms`, completes the intent, uses the code, queues the confirmation email and writes a guest audit entry. CheckoutVerifyTests |
 | TC-009-03 | 9 | The code expires after 10 minutes | Unit | Must | PASSING | Spec 02 AC-23. EmailCodeTests with MutableClock; the test is Integration |
@@ -397,11 +403,11 @@ Scope items: 8, 14, 22, 27, 34, 49
 
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-008-09 | 8 | Double booking: 50 guests book the last room of a type at once; exactly one succeeds and the others are refunded | Concurrency | Must | NOT WRITTEN | Success criterion; k6 + Testcontainers |
-| TC-008-10 | 8 | The same Stripe event delivered twice creates one reservation | Integration | Must | NOT WRITTEN |  |
-| TC-008-11 | 8 | Payment succeeds but the room is gone: automatic refund and a message to the guest | Integration | Must | NOT WRITTEN |  |
-| TC-008-12 | 8 | Payment succeeds but the checkout intent is missing: automatic refund | Integration | Must | NOT WRITTEN |  |
-| TC-008-13 | 8 | Webhook with an invalid signature is rejected | Integration | Must | NOT WRITTEN |  |
+| TC-008-09 | 8 | Double booking: 50 guests book the last room of a type at once; exactly one succeeds and the others are refunded | Concurrency | Must | PASSING | Spec 03 AC-28: 50 paid events at once on Testcontainers, 1 booking and 49 waiting refunds. StripeWebhookTests. The k6 run waits for staging |
+| TC-008-10 | 8 | The same Stripe event delivered twice creates one reservation | Integration | Must | PASSING | Spec 03 AC-17, in a row and at the same moment. StripeWebhookTests |
+| TC-008-11 | 8 | Payment succeeds but the room is gone: automatic refund and a message to the guest | Integration | Must | PASSING | Spec 03 AC-27, AC-35: sold out, a stay rule, a closed branch or an inactive room type. StripeWebhookTests; the page in `manage-pages.spec.ts`. Stripe is replaced |
+| TC-008-12 | 8 | Payment succeeds but the checkout intent is missing: automatic refund | Integration | Must | PASSING | Spec 03 AC-33, AC-34, also for another payment id, amount or currency. StripeWebhookTests. Stripe is replaced |
+| TC-008-13 | 8 | Webhook with an invalid signature is rejected | Integration | Must | PASSING | Spec 03 AC-15. StripeWebhookTests |
 | TC-014-05 | 14 | Refund never exceeds the amount paid across all payments | Unit | Must | NOT WRITTEN |  |
 | TC-022-04 | 22 | A stayed guest who leaves owing money blocks new bookings by that email at every branch; a no-show does not | Integration | Must | NOT WRITTEN |  |
 | TC-027-05 | 27 | Two receptionists assign the same room to overlapping reservations at once; exactly one succeeds | Concurrency | Must | NOT WRITTEN | Exclusion constraint |
@@ -410,7 +416,7 @@ Scope items: 8, 14, 22, 27, 34, 49
 | TC-034-05 | 34 | Unpaid and pay-after-checkout no-shows owe nothing | Integration | Must | NOT WRITTEN |  |
 | TC-034-06 | 34 | Each background job runs on one instance only | Integration | Should | NOT WRITTEN | ShedLock |
 | TC-049-03 | 49 | Optimistic locking: two staff editing the same reservation at once; the second gets a conflict | Concurrency | Should | NOT WRITTEN |  |
-| TC-008-14 | 8 | Stripe down: no new card bookings, but pay after checkout and staff bookings still work | Integration | Should | NOT WRITTEN |  |
+| TC-008-14 | 8 | Stripe down: no new card bookings, but pay after checkout and staff bookings still work | Integration | Should | NOT WRITTEN | The guest part is tested (Spec 03 AC-10: CardCheckoutIntentTests, CardCheckoutIntentCommitTests). Staff bookings arrive in Phase 2 |
 | TC-008-15 | 8 | Redis down: caches skipped, rate limits fall back to local, booking still works | Integration | Should | NOT WRITTEN |  |
 
 ## Access and Security
@@ -469,7 +475,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Group | Total | Not written | Manual pending | Passing | Failing |
 | --- | --- | --- | --- | --- | --- |
 | Guest: Search and Price | 57 | 4 | 3 | 50 | 0 |
-| Guest: Booking and Payment | 87 | 11 | 0 | 76 | 0 |
+| Guest: Booking and Payment | 93 | 6 | 1 | 86 | 0 |
 | Guest: Manage, Cancel and History | 27 | 16 | 0 | 11 | 0 |
 | Staff: Sign In and Accounts | 31 | 5 | 0 | 26 | 0 |
 | Staff: Reservations and Changes | 21 | 21 | 0 | 0 | 0 |
@@ -478,9 +484,9 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | Supervisor | 12 | 12 | 0 | 0 | 0 |
 | Branch Manager | 15 | 14 | 1 | 0 | 0 |
 | Super Admin | 10 | 10 | 0 | 0 | 0 |
-| Critical Scenarios (S13, all must pass) | 15 | 15 | 0 | 0 | 0 |
+| Critical Scenarios (S13, all must pass) | 15 | 10 | 0 | 5 | 0 |
 | Access and Security | 14 | 8 | 1 | 5 | 0 |
 | Not Allowed (S02 cannot list) | 23 | 22 | 0 | 1 | 0 |
-| **All** | **334** | **160** | **5** | **169** | **0** |
+| **All** | **340** | **150** | **6** | **184** | **0** |
 
-Last updated: 2026-12-24 (Phase 1b Part 6 `/book` and the code step: TC-006-21 to TC-006-46 added, passing; earlier: Phase 1b Part 5 manage and confirmed pages: TC-012-09 to TC-012-11 added, passing; TC-012-03 now passing; TC-012-04 partly written; earlier: Phase 1b Part 4 manage view: TC-006-20 and TC-012-06 to TC-012-08 added, passing; TC-012-01, TC-012-02 and TC-012-05 now passing; TC-012-03 and TC-012-04 partly written; earlier: /test on Part 3: edge tests added to TC-006-15, TC-006-17, TC-006-18 and TC-009-05, no status change; Phase 1b Part 3 verify and hand-off: TC-006-11 to TC-006-19 added, passing; TC-007-02, TC-009-02, TC-009-05, TC-011-01 and TC-011-04 now passing; TC-009-06, TC-012-04 and TC-019-01 partly written; earlier, 2026-12-23: TC-006-10 and TC-009-12 added for the review's two test gaps, passing; Phase 1b Part 2 test pass: TC-006-04 to TC-006-09, TC-007-18 and TC-009-09 to TC-009-11 added; TC-006-01, TC-006-02, TC-007-01, TC-008-03, TC-009-01, TC-009-03, TC-009-04, TC-009-07, TC-009-08 and TC-022-01 now passing; TC-006-03, TC-008-08 and TC-009-06 partly written, rest waits for later parts; earlier, 2026-12-20: TC-007-15 to TC-007-17 added for legal text 1.0 and the table checks, passing; earlier: TC-007-14 for the legal pages with no published version, passing; Phase 1b Part 1 legal documents test pass, TC-007-03 to TC-007-13, all 11 passing, TC-007-13 checked by hand)
+Last updated: 2026-12-25 (Phase 1c Parts 3 to 5: TC-008-16 to TC-008-21 added, 21 waits for Stripe test keys; TC-008-09, 11 and 12 now passing; TC-006-21 and TC-006-22 changed for the card options; earlier: Phase 1c Parts 1 and 2 card payment backend: TC-008-01, 02, 04, 05, 08, 10 and 13 now passing; 06, 07 and 14 partly written; earlier: Phase 1b Part 6 `/book` and the code step: TC-006-21 to TC-006-46 added, passing; earlier: Phase 1b Part 5 manage and confirmed pages: TC-012-09 to TC-012-11 added, passing; TC-012-03 now passing; TC-012-04 partly written; earlier: Phase 1b Part 4 manage view: TC-006-20 and TC-012-06 to TC-012-08 added, passing; TC-012-01, TC-012-02 and TC-012-05 now passing; TC-012-03 and TC-012-04 partly written; earlier: /test on Part 3: edge tests added to TC-006-15, TC-006-17, TC-006-18 and TC-009-05, no status change; Phase 1b Part 3 verify and hand-off: TC-006-11 to TC-006-19 added, passing; TC-007-02, TC-009-02, TC-009-05, TC-011-01 and TC-011-04 now passing; TC-009-06, TC-012-04 and TC-019-01 partly written; earlier, 2026-12-23: TC-006-10 and TC-009-12 added for the review's two test gaps, passing; Phase 1b Part 2 test pass: TC-006-04 to TC-006-09, TC-007-18 and TC-009-09 to TC-009-11 added; TC-006-01, TC-006-02, TC-007-01, TC-008-03, TC-009-01, TC-009-03, TC-009-04, TC-009-07, TC-009-08 and TC-022-01 now passing; TC-006-03, TC-008-08 and TC-009-06 partly written, rest waits for later parts; earlier, 2026-12-20: TC-007-15 to TC-007-17 added for legal text 1.0 and the table checks, passing; earlier: TC-007-14 for the legal pages with no published version, passing; Phase 1b Part 1 legal documents test pass, TC-007-03 to TC-007-13, all 11 passing, TC-007-13 checked by hand)

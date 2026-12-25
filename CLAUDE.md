@@ -18,6 +18,7 @@ Current state: `db/migration/V1__init.sql` holds the 39 tables of schema v4.1 (`
 - Phase 0 (all but Part 5 staging, deferred): request ID filter, RFC 7807 errors, deny-by-default security; staff sign-in (`auth/`: cookie JWT sessions, CSRF, sign-in lock and rate limit, role hierarchy, `CurrentStaff`); email outbox (`notifications/`); forgot/set password and the first Super Admin command.
 - Phase 1a Search and price (`docs/specs/01-search-and-price.md`): branches, room types, inventory job and availability/quote (`branches/`, `rooms/`, `availability/`); frontend search bar, `/rooms`, room page and homepage carousels read the API.
 - Phase 1b Booking without a card (`docs/specs/02-booking-without-card/index.md`, six parts): Part 1 legal documents (`admin/LegalDocumentController`), Part 2 checkout intents and email codes (`reservations/`, `auth/EmailCodeService`), Part 3 verify and hand-off (`reservations/ReservationService`, `auth/ManageTokenService`), Part 4 manage view (`reservations/ManageBookingService`), Part 5 manage and confirmed pages (frontend `features/booking/`) and Part 6 `/book` and the code step (same folder). All merged.
+- Phase 1c Card payment (`docs/specs/03-card-payment.md`, five parts): start payment, Stripe webhook, refunds and the refund job (`payments/`, `reservations/`), then the confirmed page wait, the content policy (`next.config.ts`) and `/book/payment` (frontend `features/booking/`). Built on stacked branches; `context/progress-tracker.md` says what is merged. The app does not start without the three `STRIPE_*` settings.
 
 Other staff and guest pages still use sample data. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
 
@@ -37,6 +38,8 @@ On Windows use `mvnw.cmd` in place of `./mvnw`.
 
 Tests use Testcontainers, so Docker must be running. `TestcontainersConfiguration` starts `postgres:18` and `redis:8.2`.
 
+Card payments locally need Stripe test keys and the Stripe CLI: `stripe listen --forward-to localhost:8081/api/v1/webhooks/stripe`. It prints the value for `STRIPE_WEBHOOK_SECRET`. Test mode keys only.
+
 Local services: `docker compose up -d` in `hotel-reservation/` starts Postgres 18, Redis 8.2, and Mailpit (SMTP on 1025, web UI on 8025). Spring Boot's Docker Compose support also starts these automatically in dev.
 
 Configuration: `application.yaml` reads everything from environment variables. It also imports `.env` in the module directory if present. The `.env*` files contain secrets; do not print or copy them into code or chat. Profiles `staging` and `prod` switch on SMTP auth and STARTTLS.
@@ -48,7 +51,7 @@ Configuration: `application.yaml` reads everything from environment variables. I
 - Production build: `pnpm build` (needs internet access to download the fonts). Node 24 (`.nvmrc`)
 - Lint: `pnpm lint`
 
-- E2E tests: `pnpm test:e2e` (Playwright, `e2e/`). Run by hand. One spec: `pnpm exec playwright test e2e/<name>.spec.ts`. `auth-pages`, `staff-pages`, `manager-admin-pages` and `manage-pages` need no backend: they mock `/api/v1/**` with `page.route`, and the staff ones set a dummy access cookie to pass `proxy.ts`. `guest-pages` and `booking-pages` need the backend on :8081 with the dev demo data. `booking-flow` makes one real booking and also needs Mailpit (`MAILPIT_URL`, default `http://localhost:8025`); it skips without them. `session.spec.ts` also needs the test accounts from `guides/02-phase-0-part-3c-guide.md` and `E2E_PASSWORD`. The legal specs pick a backend state and skip otherwise: `legal-pages` needs it up with the seed, `legal-unpublished` up with no legal versions, `legal-down` stopped.
+- E2E tests: `pnpm test:e2e` (Playwright, `e2e/`). Run by hand. One spec: `pnpm exec playwright test e2e/<name>.spec.ts`. `auth-pages`, `staff-pages`, `manager-admin-pages` and `manage-pages` need no backend: they mock `/api/v1/**` with `page.route`, and the staff ones set a dummy access cookie to pass `proxy.ts`. `guest-pages` and `booking-pages` need the backend on :8081 with the dev demo data. `payment-pages` needs the same backend but no Stripe key: Stripe.js is replaced, except in one test that needs the internet. `card-booking-flow` pays with Stripe's test cards and runs only with `STRIPE_E2E=1`, test keys and `stripe listen`. `booking-flow` makes one real booking and also needs Mailpit (`MAILPIT_URL`, default `http://localhost:8025`); it skips without them. `session.spec.ts` also needs the test accounts from `guides/02-phase-0-part-3c-guide.md` and `E2E_PASSWORD`. The legal specs pick a backend state and skip otherwise: `legal-pages` needs it up with the seed, `legal-unpublished` up with no legal versions, `legal-down` stopped.
 
 There is no unit test command yet: the docs mention Vitest, but it is not installed.
 
@@ -86,7 +89,7 @@ Which package owns which table is listed in `context/architecture.md`. Features 
 - Statuses and types are stored as text with CHECK constraints, so map Java enums with `@Enumerated(EnumType.STRING)`, never ordinal or database enums.
 - Concurrency-sensitive state (inventory per night, reservation overlap) is guarded in SQL (guarded update, exclusion constraint). Do not replace those with application-level checks.
 - Cross-cutting pieces in place: the RFC 7807 exception handler with stable error codes (`exceptions/`), the request-ID filter feeding the logs (`config/RequestIdFilter`), the injected `Clock` (`config/TimeConfig`), a deny-by-default security filter chain with cookie JWT auth and the CSRF cookie (`security/SecurityConfig`), and branch rules for services (`security/CurrentStaff`).
-- Dependencies present: JPA, Flyway (Postgres), Redis, Mail, Security, Thymeleaf (email templates), Validation, Web MVC, Lombok, jjwt, MapStruct, springdoc, Bucket4j, Caffeine, ShedLock (scheduled jobs use `@SchedulerLock`, set up in `config/SchedulingConfig`). Also in `pom.xml`, not used by code yet: Stripe, Cloudinary, Resilience4j, Sentry, AspectJ starter.
+- Dependencies present: JPA, Flyway (Postgres), Redis, Mail, Security, Thymeleaf (email templates), Validation, Web MVC, Lombok, jjwt, MapStruct, springdoc, Bucket4j, Caffeine, ShedLock (scheduled jobs use `@SchedulerLock`, set up in `config/SchedulingConfig`). Stripe (`payments/StripeClientGateway` is the only caller). Also in `pom.xml`, not used by code yet: Cloudinary, Resilience4j, Sentry, AspectJ starter.
 - Config properties live under `app.*` in `application.yaml` (`app.jwt`, `app.cookie`, `app.auth`, `app.client-ip`, `app.availability`, `app.booking`, `app.stripe`, `app.cloudinary`, `app.mail`); bind them with `@ConfigurationProperties` rather than scattered `@Value`.
 - Tests: `TestcontainersConfiguration` provides Postgres and Redis containers; reuse it for integration tests instead of an in-memory database.
 
