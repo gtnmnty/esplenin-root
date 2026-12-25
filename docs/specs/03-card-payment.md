@@ -381,6 +381,13 @@ Choices the spec leaves open. None changes an acceptance criterion.
 - A reload after a payment that went through opens the confirmation page.
 - The stay summary on `/book/payment` shows today's quote. The amount due is the frozen one from the server.
 
+Added by the review fixes (`docs/reviews/2026-12-25-phase-1c-card-payment.md`):
+
+- Stripe removes an idempotency key after 24 hours. So the refund job first looks at Stripe for the refund of a row that is 23 hours old or older, by `metadata.refund_id`, and sends it only when there is none.
+- The cleanup deletes a completed intent only by its completion time, as schema section 6 says. A guest who pays late keeps the confirmation page for an hour.
+- A start payment call that gets no answer in the page's 30 seconds shows the `PAYMENT_UNAVAILABLE` state. The backend can wait about 47 seconds for a Stripe that hangs, with the numbers of decision 12.
+- A stay rule refusal of start payment shows the "no longer valid" state.
+
 ### Could not verify
 
 Check each point before the part that uses it.

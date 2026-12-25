@@ -218,7 +218,9 @@ Update this file after every meaningful implementation change.
 - Phase 1c (Spec 03, 2026-12-25):
   - Owner: add test-mode `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PUBLISHABLE_KEY` to the backend environment, and their names to the example file. From Part 1 on the app refuses to start without them, and the publishable key must start with `pk_`
   - Check with the test keys, before real cards are taken: that `allowed_payment_method_types = ["card"]` also keeps out Link and wallets, and that the webhook endpoint uses the SDK's API version (`2026-12-16.endive`). An event of another version answers 500 and books nothing
-  - An intent paid after 24 hours is booked, but the next cleanup deletes it, so the confirmation page can get 404. The guest still gets the email
+  - Review (`docs/reviews/2026-12-25-phase-1c-card-payment.md`, 2026-12-25): no blocker or major, 6 minor and 9 nits. Four minors and four nits are fixed on `fix/1c-review-findings`. The other two minors wait for the owner, before live keys:
+    - Two environments on one Stripe account refund each other's payments, because each sees the other's as an orphan. Make one account per environment a hard rule (S12 plans it), or add an environment name to the PaymentIntent metadata
+    - Nothing tells a guest about an orphan refund, and nothing looks for paid intents the webhook never booked. Choose a text for the "cannot find this checkout" page, and a job or an alert
   - Who receives the `PAYMENT_ORPHAN_REFUNDED` and `REFUND_FAILED` feed notices: no document says. Decide in Phase 2, when the feed rows are built
   - Stripe points not confirmed yet are listed at the end of Spec 03. Check each one before real cards are taken
   - Docs sync still to do in the project documentation: S08 (polling, refund job, Stripe timeouts, start-payment limit). Spec 02 AC-32 and `ui-context.md` are done (2026-12-25)
