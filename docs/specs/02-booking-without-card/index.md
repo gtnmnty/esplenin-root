@@ -38,7 +38,7 @@ All endpoints are public, under `/api/v1`, and state-changing ones need the CSRF
 | 1 | `POST /checkout-intents` (with `Idempotency-Key`) | Runs the checks, saves the intent with the frozen price, emails the code, returns the intent id and the frozen total with its currency |
 | 2 | `POST /checkout-intents/{id}/code` | Sends a new code and revokes the old one |
 | 3 | `POST /checkout-intents/{id}/verify` | Correct code: re-checks the rules, claims the nights, creates the reservation, queues the confirmation email. Returns no booking data and no token |
-| 4 | `GET /checkout-intents/{id}` | Returns only `OPEN` or `COMPLETED` |
+| 4 | `GET /checkout-intents/{id}` | Returns only `OPEN`, `COMPLETED` or, since Spec 03, `ROOM_UNAVAILABLE` |
 | 4 | `POST /checkout-intents/{id}/manage-link` | Hands out a raw manage token once (`claimed_at`) |
 | | `GET /manage/booking` (token in the `X-Manage-Token` header) | Returns the booking for a valid manage token |
 | | `GET /legal-documents`, `GET /legal-documents/{type}` | Current versions; one document with its text |
@@ -246,7 +246,7 @@ Part 3, verify and hand-off:
 - **AC-29**: Opting in creates one `marketing_consents` row (granted, source `BOOKING`, the reservation and the privacy version). Not opting in creates none.
 - **AC-30**: The reservation number has the agreed format, is unique, and a clash is retried.
 - **AC-31**: Verify on a completed intent returns 204 and creates nothing.
-- **AC-32**: The status endpoint returns only `OPEN` or `COMPLETED`. An unknown, expired or deleted intent returns 404. No response of create, new code, verify or status holds guest data. The create answer holds the frozen total and its currency (AC-6).
+- **AC-32**: The status endpoint returns only `OPEN`, `COMPLETED` or `ROOM_UNAVAILABLE` (a paid card checkout whose room was gone, added by Spec 03). An unknown, expired or deleted intent returns 404. No response of create, new code, verify or status holds guest data. The create answer holds the frozen total and its currency (AC-6).
 - **AC-33**: The first claim on a completed intent returns a manage token and sets `claimed_at`. A second claim returns 409 `LINK_ALREADY_CLAIMED`, and a claim on an open intent returns 409 `CHECKOUT_NOT_COMPLETED`. Two claims at once give one token.
 - **AC-34**: The confirmation email goes to the guest with the reservation number and a working manage link. With SMTP down the booking still succeeds and the email waits in the outbox.
 - **AC-35**: `guest_tokens` stores manage tokens only as hashes, and they expire at the end of the check-out date plus 30 days, branch time. The emailed link sits raw in `email_outbox.params` until the email is sent or given up, as booking codes do (owner, 2026-12-24). No token appears in a log.

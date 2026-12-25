@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is built (Spec 02, Parts 1 to 6 merged, 2026-12-25); its Part 1, legal documents, is merged (2026-12-20), Part 2, create intent and code, is merged (2026-12-23), Part 3, verify and hand-off, is merged (2026-12-24), and Part 4, manage view, is merged (2026-12-24). Part 5, manage and confirmed pages, is merged (2026-12-24); Part 6, `/book` and the code step, is merged (2026-12-25). Next is 1c Card payment, not planned yet. Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is built (Spec 02, Parts 1 to 6 merged, 2026-12-25); its Part 1, legal documents, is merged (2026-12-20), Part 2, create intent and code, is merged (2026-12-23), Part 3, verify and hand-off, is merged (2026-12-24), and Part 4, manage view, is merged (2026-12-24). Part 5, manage and confirmed pages, is merged (2026-12-24); Part 6, `/book` and the code step, is merged (2026-12-25). 1c Card payment is in progress (Spec 03, ratified 2026-12-25): all five parts are built and committed locally (2026-12-25), not pushed; the payment with Stripe's real test cards is not tried yet. Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
-- Plan Phase 1c, Card payment (Scope 8, refund email of 11). It has no spec yet. Phase 1b, Booking without a card (`docs/specs/02-booking-without-card/index.md`), is complete: all six parts are merged (2026-12-25). 1a is built, see Completed. Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Build Phase 1c, Card payment (Scope 8, refund email of 11), from `docs/specs/03-card-payment.md`. All five parts are built (see In Progress). Next: the owner's Stripe test keys and the real test-card run, `/check verify` and `/check review`, then the pull requests. Phase 1b, Booking without a card (`docs/specs/02-booking-without-card/index.md`), is complete: all six parts are merged (2026-12-25). 1a is built, see Completed. Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -33,6 +33,16 @@ Update this file after every meaningful implementation change.
   - Added to `pom.xml` (backend PR #9): jjwt, MapStruct, springdoc, Stripe, Cloudinary, Bucket4j, Resilience4j, Caffeine, ShedLock, Sentry, and the Spring Boot AspectJ starter (for Resilience4j annotations). `./mvnw verify` passed with Docker running
 
 ## In Progress
+
+- Phase 1c Card payment (Spec 03). Not pushed, no pull request yet:
+  - Part 1, card options and start payment (AC-1 to AC-14): committed on `feature/1c-part-1-start-payment` (2026-12-25). `POST /checkout-intents/{id}/payment` creates one PaymentIntent per checkout; a card checkout is 404 on the email code endpoints; the unpaid limit is for pay after checkout only. `./mvnw verify` passed (517 tests)
+  - Part 2, webhook and the paid reservation (AC-15 to AC-26): committed on `feature/1c-part-2-webhook` (2026-12-25). `POST /webhooks/stripe` checks the signature on the raw body (256 KB limit) and books in one transaction; the manage view shows the real status, paid amount and balance; the unpaid count uses net paid. `./mvnw verify` passed (580 tests)
+  - Part 3, room gone, refunds and orphan payments (AC-27 to AC-36): committed on `feature/1c-part-3-refunds` (2026-12-25). A paid stay that is no longer possible is saved `CANCELLED` with its payment and a waiting refund, and the guest gets an email; `RefundJob` sends refunds every 30 seconds; money without a booking is refunded inside the webhook request. The whole backend suite passed (610 tests)
+  - Part 4, confirmed and manage pages (AC-37 to AC-42): committed on `feature/1c-part-4-confirmed-page` (frontend, 2026-12-25)
+  - Part 5, content policy, `/book` card options and `/book/payment` (AC-43 to AC-53): committed on `feature/1c-part-5-payment-page` (frontend, 2026-12-25). `pnpm build` and `pnpm lint` passed, and the browser tests with a stand-in for Stripe.js
+  - Checked in the running app with signed test events and a made-up Stripe key: a down payment ends on the manage page, a room-gone payment shows its page and sends its email, and an orphan refund that Stripe refuses answers 500 and keeps nothing
+  - Not checked: anything that needs a real Stripe test account (AC-47 to AC-49 with test cards, a refund that Stripe accepts). `e2e/card-booking-flow.spec.ts` is ready for it
+  - The branches are stacked: 1, 2, 3 in the backend and 4, 5 in the frontend. After each squash merge, rebase the next one onto `main` before its pull request (Session Notes). Merge the backend first. Do not merge Part 2 to an environment that takes card payments without Part 3
 
 - Phase 0: `V1__init.sql` written from schema v4.1 and applied cleanly to a throwaway Postgres 18 by `./mvnw clean verify` (2026-11-25). Spring Boot Admin removed from `pom.xml` (it broke context startup). Backend layout decided: package by feature. Backend `chore/dev-environment` (remove Spring Boot Admin, pin Mailpit, pin Postgres 18 and Redis 8.2 test containers) was merged as PR #2. Root repo now has a GitHub remote. Env files in both repos have the shared values inlined (the `.env.common` files can be deleted)
 
@@ -187,7 +197,7 @@ Update this file after every meaningful implementation change.
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
   - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`. Built and merged (Parts 1 to 5)
   - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card/index.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Built and merged (Parts 1 to 6, 2026-12-20 to 2026-12-25)
-  - 1c Card payment (Scope 8, refund email of 11). Next; no spec yet
+  - 1c Card payment (Scope 8, refund email of 11): `docs/specs/03-card-payment.md`, ratified 2026-12-25. Five parts: 1 card options and start payment, 2 webhook and the paid reservation, 3 room gone, refunds and orphan payments (1 to 3 backend), 4 confirmation and manage pages, 5 page policy, `/book` and `/book/payment` (4 and 5 frontend). All built, not merged (2026-12-25)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
   - 1e Booking history (Scope 13)
 - Not in any phase yet, and both needed before production: the data retention job and the hourly backups (see Before production). The owner picks the phase; S14 is locked
@@ -206,14 +216,20 @@ Update this file after every meaningful implementation change.
   - History link form (found planning Parts 5 and 6, 2026-12-24): the manage link moved to the fragment so no server logs the token. Decide in 1e whether `/history/[token]` follows
   - Branch code in the manage response (found planning Parts 5 and 6, 2026-12-24): S04 page 7 wants the Cancel dialog's "check availability" link to open `/rooms` with the branch and guests prefilled, and the response has no branch code. Until 1d decides, the link opens `/rooms` without prefill
   - Until 1d, test bookings never free their rooms: reset the dev database when a branch sells out. A guest who loses both the page and the email has no recovery until staff resend (Phase 2) or booking history (1e)
-  - 1c must change the unpaid count to use net paid; in 1b every `PENDING` or `APPROVED` reservation of the email counts
+- Phase 1c (Spec 03, 2026-12-25):
+  - Owner: add test-mode `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PUBLISHABLE_KEY` to the backend environment, and their names to the example file. From Part 1 on the app refuses to start without them, and the publishable key must start with `pk_`
+  - Check with the test keys, before merging: that `allowed_payment_method_types = ["card"]` also keeps out Link and wallets, and that the webhook endpoint uses the SDK's API version (`2026-12-16.endive`). An event of another version answers 500 and books nothing
+  - An intent paid after 24 hours is booked, but the next cleanup deletes it, so the confirmation page can get 404. The guest still gets the email
+  - Who receives the `PAYMENT_ORPHAN_REFUNDED` and `REFUND_FAILED` feed notices: no document says. Decide in Phase 2, when the feed rows are built
+  - Stripe points not confirmed yet are listed at the end of Spec 03. Check each one before merging
+  - Docs sync still to do in the project documentation: S08 (polling, refund job, Stripe timeouts, start-payment limit). Spec 02 AC-32 and `ui-context.md` are done (2026-12-25)
 - S14 in the project documentation still has the old phase lines (the file was locked on 2026-12-13). Phase 1 must add pay after checkout (Scope 9), booking history (13) and paying the balance online (15). Phase 5 must add reviews (18)
 - Oracle: the owner has an account (2026-11-29). The server is set up in Part 5 (staging)
 - Email outbox (audit `reports/08-email-outbox-part-4a-audit.md`, 2026-12-03):
   - L-10, for Part 5: check that Brevo click tracking is off, so the token is not stored in a tracking link
 - Oracle Always Free may reclaim an idle server. Check CPU, network and memory after one week
 - Frontend page security, left open on purpose (audit `reports/06-frontend-base-security-audit.md`, 2026-12-02):
-  - L-1: HSTS and a script policy (CSP) on pages. Check HSTS on staging (Part 5) and add it if Vercel does not. The CSP is not part of Part 5 (owner, 2026-12-08): design it before the Phase 1 guest and payment pages go live. A nonce-based CSP needs dynamic rendering, and the Next 16 docs say partial prerendering (`cacheComponents: true`) cannot use nonces, so choose between nonces without the static shell and the experimental SRI hashes then. Stripe must be allowed; there is one `proxy.ts`, shared with the 3c route guard
+  - L-1: HSTS and a script policy (CSP) on pages. Check HSTS on staging (Part 5) and add it if Vercel does not. The CSP is not part of Part 5 (owner, 2026-12-08): design it before the Phase 1 guest and payment pages go live. A nonce-based CSP needs dynamic rendering, and the Next 16 docs say partial prerendering (`cacheComponents: true`) cannot use nonces, so choose between nonces without the static shell and the experimental SRI hashes then. Decided for 1c on 2026-12-25 (see Phase 1c decisions): one policy without nonces, built in Spec 03 Part 5. Stripe must be allowed; there is one `proxy.ts`, shared with the 3c route guard
   - L-3: pin the GitHub Actions to full commit IDs in both repos (owner, 2026-12-08: backend too), in Part 5b before the self-hosted runner arrives. Dependabot keeps pinned IDs updated
 - Design pages (`feature/design-pages`, 2026-12-05):
   - In a production build, unknown ids on `/rooms/[id]`, `/legal/[doc]`, `/history/[token]`, `/book`, `/book/payment`, `/booking/[id]/confirmed` and `/manage/[token]` show the 404 page with `noindex`, but answer HTTP 200 (the partial prerender shell is sent first). Dev answers 404. Revisit when these pages read real data
@@ -237,6 +253,8 @@ Things that must be true before a real guest uses the site. The privacy text (`d
 - **No parameter values in database logs**: in staging and production (Neon), statement logging must not record bind parameter values. `email_outbox.params` holds raw booking codes, reset links and manage links until the email is sent or given up (Spec 02 AC-17, owner 2026-12-23; AC-35, owner 2026-12-24), so logged values would break "tokens never appear in logs". Check the Neon project's logging settings when staging is set up (Phase 0 Part 5)
 - **Sentry must not receive guest tokens**: when Sentry is switched on, remove the `X-Manage-Token` header before events are sent, and test it. Its default list may not cover a custom header (review of Phase 1b Part 4, 2026-12-24). In the frontend, also remove the token from the page address (`#token=`) and from React Query keys and data (review of Part 5, 2026-12-24)
 - **Real client IP at the API**: the rate limits count `getRemoteAddr()`. If the API sees a proxy's address there, all guests share one limit, and 10 wrong manage links would block valid links for everyone for up to 15 minutes. Check it when staging is set up (Phase 0 Part 5)
+- **Script policy of the payment page**: the 1c policy allows inline scripts, so it protects little against an injected script. Review nonces for `/book/payment` before real cards are taken (Spec 03 decision 2, owner 2026-12-25)
+- **Failed and orphan refunds need a reader**: until Phase 2 adds the staff feed rows, a failed refund shows only as an error in the log, and an orphan refund only in the log and the audit log (Spec 03 decision 5, owner 2026-12-25)
 - Open: the phase for each. Ask the owner, because S14 is locked and no document places them
 
 ## Architecture Decisions
@@ -348,12 +366,25 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - The manage link is `/manage#token=<token>`, and the page is `/manage`. Departs from S04 page 7 (`/manage/[token]`). Reason: a path reaches the frontend host on every page load and would put raw tokens in its request logs; a fragment reaches no server, as for staff set-password. The backend's emailed link changes with it. It does not fix browser history or email click tracking
   - The banner flag sits in the fragment too (`&new=1`), and the page removes it after reading. Reason: one parser, a fully static page, no banner on a reload
   - `/manage` and the confirmed page are static, and their problems are states the browser draws (HTTP 200, `noindex`). Only an unknown room type on `/book` stays a real 404. This settles the 2026-12-05 open question for these two pages
-  - Card options on `/book` are visible, not selectable and say "not available yet" until 1c. Pay after checkout is preselected where offered; a branch without it shows one message and the button is off. Reason: no guest fills the form to reach a dead end
+  - Card options on `/book` are visible, not selectable and say "not available yet" until 1c. Pay after checkout is preselected where offered; a branch without it shows one message and the button is off. Reason: no guest fills the form to reach a dead end (replaced by 1c: every offered option can be chosen, pay in full first)
   - The phone is one field in E.164: the guest types `+` and the country code, and the form removes separators. Reason: no browser API gives calling codes, and a dropdown needs a data table or a new dependency
   - Idempotency key on `/book`: a repeat submit with unchanged values reuses the key; a changed value, a refused verify or "Start again" makes a new one. Reason: for a reused key the backend returns the first intent, with the first guest details
   - A rule refusal at verify closes the code dialog, and `/book` reacts as for the same code at step 1
   - Page texts state no S08 number (code life, unpaid limit, link life). The code length is one frontend constant, and wait times come from `Retry-After`. Reason: no endpoint returns these settings
   - Browser tests: every state mocks the browser's `/api/v1` calls; one separate spec runs the whole flow for real with a new email and the code from Mailpit, and leaves one booking per run
+- Phase 1c decisions (owner, 2026-12-25, from `/architect`; all 13 are in `docs/specs/03-card-payment.md`):
+  - Refunds of a reservation are saved as `PENDING` in the transaction that causes them, and a ShedLock job sends them to Stripe. Reason: the booking record survives a Stripe outage, and 1d reuses the job. A payment with no checkout intent is refunded inside the webhook request, because the schema gives it no row
+  - One script policy (CSP) for all pages, without nonces, with Stripe's hosts and `'unsafe-inline'` scripts. Reason: nonces do not work with `cacheComponents: true`. Settles the choice left open in L-1
+  - Start payment is its own endpoint, `POST /checkout-intents/{id}/payment`, called on every load of the payment page. Reason: a reload during 3-D Secure keeps the same payment, and the client secret is stored nowhere
+  - The checkout status gets a third API value, `ROOM_UNAVAILABLE`, with no manage link. The database column does not change. Changes Spec 02 AC-32 when Part 3 merges
+  - Staff feed notices for failed and orphan refunds wait for Phase 2; 1c logs and audits them. A temporary exception to schema section 7
+  - A paid booking that a stay rule now refuses follows the room-gone path. An expired intent whose row still exists is booked. A mismatch of payment id, amount or currency is refunded as an orphan
+  - Payment status comes from succeeded payments and succeeded refunds, ignoring disputed ones (formula in Spec 03). Partially refunded uses the grey chip
+  - 1c handles `payment_intent.succeeded`, `refund.updated` and `refund.failed`. Dispute events wait for Phase 3
+  - A refund can be completed by Stripe's answer to the create call as well as by the webhook. The schema names only the webhook
+  - A refund that Stripe refuses for good becomes `FAILED` with its `failure_code`, an error is logged, and the job stops sending it. An outage only delays it. Reason: repeating a refused refund every 30 seconds never succeeds
+  - The backend holds all three Stripe keys and returns the publishable key to the page. Reason: one place for the keys and no build-time variable in the frontend
+  - Payment Element with cards only and no wallets. New frontend dependency: `@stripe/stripe-js`
 - Phase 1b Part 1 decisions (owner, 2026-12-20), where Spec 02 is silent:
   - D1: the API names a document by its enum name (`/legal-documents/TERMS_OF_SERVICE`, exact match, anything else is 404). The page slugs stay `terms`, `privacy`, `cancellation`, mapped in one place in the frontend
   - D3: the startup hash check runs before the web server starts listening (a `SmartInitializingSingleton`, changed from an `ApplicationRunner`). Reason: with the runner the port answered for about 170 ms before a bad file stopped the app

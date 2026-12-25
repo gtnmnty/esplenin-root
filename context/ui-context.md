@@ -54,6 +54,7 @@ Status colors are fixed and the same everywhere (tokens `--status-green`, `--sta
 | Payment | Unpaid | blue |
 | Payment | Partially paid | yellow |
 | Payment | Paid | green |
+| Payment | Partially refunded | grey |
 | Payment | Refunded | grey |
 | Payment | Outstanding | red |
 
