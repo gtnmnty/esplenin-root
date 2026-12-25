@@ -4,11 +4,11 @@ Update this file after every meaningful implementation change.
 
 ## Current Phase
 
-- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is planned (Spec 02, 2026-12-20); its Part 1, legal documents, is merged (2026-12-20), Part 2, create intent and code, is merged (2026-12-23), Part 3, verify and hand-off, is merged (2026-12-24), and Part 4, manage view, is merged (2026-12-24). Part 5, manage and confirmed pages, is merged (2026-12-24); Part 6, `/book` and the code step, is built (2026-12-24), not merged. Planning is complete (docs v0.4, schema v4.1)
+- Phase 0 Foundation done except Part 5 staging (deferred, 2026-12-13). Phase 1 Guest booking: 1a Search and price is built (Parts 1 to 5 merged, 2026-12-18); 1b Booking without a card is built (Spec 02, Parts 1 to 6 merged, 2026-12-25); its Part 1, legal documents, is merged (2026-12-20), Part 2, create intent and code, is merged (2026-12-23), Part 3, verify and hand-off, is merged (2026-12-24), and Part 4, manage view, is merged (2026-12-24). Part 5, manage and confirmed pages, is merged (2026-12-24); Part 6, `/book` and the code step, is merged (2026-12-25). Next is 1c Card payment, not planned yet. Planning is complete (docs v0.4, schema v4.1)
 
 ## Current Goal
 
-- Build Phase 1b, Booking without a card, from `docs/specs/02-booking-without-card/index.md` (six parts; Parts 1 to 5 are merged, Part 6 `/book` and the code step is built and waits for review and merge; Parts 5 and 6 were planned on 2026-12-24, AC-41 to AC-57; 1a is built, see Completed). Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Plan Phase 1c, Card payment (Scope 8, refund email of 11). It has no spec yet. Phase 1b, Booking without a card (`docs/specs/02-booking-without-card/index.md`), is complete: all six parts are merged (2026-12-25). 1a is built, see Completed. Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -23,13 +23,14 @@ Update this file after every meaningful implementation change.
   - Dependabot ignores Spring Boot minor and major updates (pinned to 4.1.x)
   - Branch protection is not enforced: GitHub reports the frontend ruleset needs a GitHub Team organization account on a private repo. Blocking a failing PR is untested. Until then, check that CI is green before every merge
   - Dependency updates squash merged: backend Spring Boot 4.1.3 and Maven 3.10.2 (owner confirmed both CI jobs passed on `main` at `c753d7f`); frontend Tailwind CSS and `@tailwindcss/turbopack` 4.3.5 (owner's local `pnpm build` passed afterwards)
+  - Backend dependency updates merged (2026-12-25, PRs #50 to #54): Stripe 35.0.0, ShedLock 7.13.0, Spring Boot 4.1.4, Sentry 8.69.1, Cloudinary 2.8.0. CI passed on `main` at `bb0ca13`, which has the first three; the runs for Sentry and Cloudinary had not finished when this was written
   - `react` and `react-dom` versions match (both 19.3.0). TypeScript compatibility has been checked (owner, 2026-11-27); the project stays on `^5`. `@types/node` 26 is ignored (Node is pinned to 24)
 
-- Follow-ups (2026-11-27, not committed yet):
+- Follow-ups (2026-11-27), committed:
   - UI checks: status chip and `--text-muted` contrast computed, and French font subsets checked; results are in `ui-context.md`
   - Forgot-password limits added to S08 in the project document
   - `NEXT_PUBLIC_GRAPHQL_URL` removed from the frontend env files
-  - Added to `pom.xml` on backend branch `chore/add-dependencies`: jjwt, MapStruct, springdoc, Stripe, Cloudinary, Bucket4j, Resilience4j, Caffeine, ShedLock, Sentry, and the Spring Boot AspectJ starter (for Resilience4j annotations). `./mvnw verify` passed with Docker running
+  - Added to `pom.xml` (backend PR #9): jjwt, MapStruct, springdoc, Stripe, Cloudinary, Bucket4j, Resilience4j, Caffeine, ShedLock, Sentry, and the Spring Boot AspectJ starter (for Resilience4j annotations). `./mvnw verify` passed with Docker running
 
 ## In Progress
 
@@ -173,7 +174,7 @@ Update this file after every meaningful implementation change.
   - `/check verify` passed on all six criteria against a real backend. `/check review` (`docs/reviews/2026-12-24-feature-6-manage-pages.md`): approve with nits, 3 Minors, all fixed. For 1d: a booking already on screen stays there when a refresh of it fails
   - 458 of 458 backend tests; `manage-pages.spec.ts` 8 of 8 with mocked calls; the hand-off also ran against a real backend and Mailpit. Passing: TC-012-09 to -11 (new), TC-012-03; TC-012-04 partly
 
-- Phase 1b Part 6, `/book` and the code step (2026-12-24), built, not merged (branch `feature/6-book-code-step` in both repos; merge the backend first, because the page refuses a create answer without the total). Spec: `docs/specs/02-booking-without-card/index.md` (AC-44 to AC-47, AC-52 to AC-57). Closes Phase 1b once merged:
+- Phase 1b Part 6, `/book` and the code step (2026-12-24), merged on 2026-12-25 (backend PR #55, frontend PR #37, branch `feature/6-book-code-step` in both repos; deploy the backend first, because the page refuses a create answer without the total). Spec: `docs/specs/02-booking-without-card/index.md` (AC-44 to AC-47, AC-52 to AC-57). Closes Phase 1b:
   - `/book` reads the room, branch, price, pay options and legal version ids from the API (`features/booking/load-booking.tsx`, shared with `/book/payment`). The form creates the checkout (`book-form.tsx`, `checkout-api.ts`), the dialog checks the code (`code-dialog.tsx`), and the guest ends on `/manage`
   - Choices where Spec 02 is silent (build): a finished checkout also gets a new key, so /book never reopens it; a 404 at verify is "Start again", because the API uses one code for a lost checkout and a closed branch; the dialog cannot be closed while a request runs; typed details do not move to another stay; "See other rooms" opens `/rooms` with the same stay
   - Audit: no Critical or High, 4 Medium and 4 Low from the auditor and the principal review, all fixed. Among them: retired country codes (Germany was listed as `DD` and `DE`), and guest details in the URL when the form is sent before the page is ready
@@ -185,8 +186,8 @@ Update this file after every meaningful implementation change.
 
 - Rest of Phase 0 Foundation (S14): Part 3 sign-in and access (3a is merged; 3b is merged; 3c and its audit fixes are merged), Part 4 first Super Admin and passwords is complete (4a, 4b and 4c merged and checked), Part 5 staging is deferred (see Architecture Decisions, 2026-12-13). Next is Phase 1 Guest booking, built locally in five parts, each with its own spec:
   - 1a Search and price (Scope 1 to 5, currency part of 17): `docs/specs/01-search-and-price.md`. Built and merged (Parts 1 to 5)
-  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card/index.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Parts 1 to 5 are merged (2026-12-20, 2026-12-23 and 2026-12-24, see Completed). Part 6 is built, not merged, on branch `feature/6-book-code-step` in both repos
-  - 1c Card payment (Scope 8, refund email of 11)
+  - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card/index.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Built and merged (Parts 1 to 6, 2026-12-20 to 2026-12-25)
+  - 1c Card payment (Scope 8, refund email of 11). Next; no spec yet
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11)
   - 1e Booking history (Scope 13)
 - Not in any phase yet, and both needed before production: the data retention job and the hourly backups (see Before production). The owner picks the phase; S14 is locked
@@ -200,7 +201,7 @@ Update this file after every meaningful implementation change.
 - Room blocks far ahead (found planning Phase 1a Part 2, 2026-12-14): schema section 7 refuses a block if any of its nights has no inventory row. Read literally, a room cannot be blocked past the booking window (26 nights ahead with the defaults). Decide before room blocks are built (Scope 42).
 - Legal text, needed before production (not before Phase 1b, since Spec 02): the brackets in `docs/legal-text-draft.md` are filled with the owner's answers (2026-12-20; the company and contact details are made up). Version `1.0` of the three documents, built from it, is loaded by the dev and staging seed (Step 6 B, 2026-12-20). Production refuses bookings (503 `BOOKING_UNAVAILABLE`) until real version rows are loaded, and the production `V3` migration is held by the gates in Before production. The company and contact details are made up and no lawyer has read the text
 - Phase 1b (Spec 02, 2026-12-20):
-  - Before Part 2 runs, the owner adds the secret key for the email code hash to the env files
+  - Owner: add `BOOKING_CODE_SECRET` (at least 32 characters, the key for the email code hash) to `.env`, `.env.staging` and `.env.production`. On 2026-12-25 only `.env.example` names it, and the app refuses to start without it. Tests use their own value
   - Docs sync after the build: S04 page 4 (balance and limit checks at submit, not on email entry; card options off in 1b; the phone hint), page 6 (the confirmed page shows no summary) and page 7 (`/manage#token=`), S08 (booking rate limits, hourly intent cleanup), and `architecture.md` and `code-standards.md` where they name the `/manage` path
   - History link form (found planning Parts 5 and 6, 2026-12-24): the manage link moved to the fragment so no server logs the token. Decide in 1e whether `/history/[token]` follows
   - Branch code in the manage response (found planning Parts 5 and 6, 2026-12-24): S04 page 7 wants the Cancel dialog's "check availability" link to open `/rooms` with the branch and guests prefilled, and the response has no branch code. Until 1d decides, the link opens `/rooms` without prefill
@@ -358,7 +359,7 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - D3: the startup hash check runs before the web server starts listening (a `SmartInitializingSingleton`, changed from an `ApplicationRunner`). Reason: with the runner the port answered for about 170 ms before a bad file stopped the app
   - D4: each checked text is cached in memory, keyed by file path and stored hash; a failed read is not cached. Reason: rows are append-only and the files ship inside the app, so a checked text cannot change while it runs. A row naming the same file with another hash is still checked and refused
   - D9: AC-5 covers the guest legal page only. The mock versions in the staff admin legal section stay until the Phase 4 publish page
-  - D10 (2026-12-20): until production has legal version rows, `/legal/[doc]` for a known document shows its tabs and a "not published yet" notice with a link to Privacy requests, instead of a 404. Unknown slugs stay 404. Frontend only (branch `feature/3-legal-unpublished`, not merged yet). Reason: the footer, auth-page and `/book` links must not lead to a not-found page. This closes the open question about production links
+  - D10 (2026-12-20): until production has legal version rows, `/legal/[doc]` for a known document shows its tabs and a "not published yet" notice with a link to Privacy requests, instead of a 404. Unknown slugs stay 404. Frontend only (branch `feature/3-legal-unpublished`, merged in PR #34). Reason: the footer, auth-page and `/book` links must not lead to a not-found page. This closes the open question about production links
   - D11 (2026-12-20): the legal text `1.0` is loaded only by the dev and staging demo seed (`db/demo/R__demo_legal.sql`), not by a versioned migration. Reason: a `V3` in `db/migration` would put 3 rows in every test database (rows cannot be deleted, and the legal tests assume an empty table) and would load the text into production on first deploy, which the Before production gates forbid. The production `V3` is written later from the same files and hashes. `1.0` is the owner's answers with made-up company details; cancellation `1.0` has the same bytes as `0.1`. The backend reader now refuses a table whose rows do not match its columns, as the frontend already did
 
 ## Session Notes

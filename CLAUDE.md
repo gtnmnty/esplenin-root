@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This folder holds one product in three parts. `hotel-reservation/` and `frontend/` are their own git repos. This root is also a git repo (remote: `gtnmnty/esplenin-root`) that tracks the context files, project skills and docs.
 
-- `hotel-reservation/` — Spring Boot 4.1.3 backend (Java 21, Maven wrapper). Its own git repo.
+- `hotel-reservation/` — Spring Boot 4.1.4 backend (Java 21, Maven wrapper). Its own git repo.
 - `frontend/` — Next.js 16.4.6 + React 19 + TypeScript app, pnpm. Its own git repo. Has its own `AGENTS.md`.
 - `context/` — the project specification and working rules (`architecture.md`, `code-standards.md`, `ai-workflow-rules.md`, `project-overview.md`, `progress-tracker.md`, `test-cases.md`, `ui-context.md`). Read `architecture.md` and `code-standards.md` before designing anything.
 - `refs/` — UI reference images (homepage, rooms, reservation summary, higher-role screens). Visual inspiration only; `context/ui-context.md` is the spec.
@@ -17,7 +17,7 @@ Current state: `db/migration/V1__init.sql` holds the 39 tables of schema v4.1 (`
 
 - Phase 0 (all but Part 5 staging, deferred): request ID filter, RFC 7807 errors, deny-by-default security; staff sign-in (`auth/`: cookie JWT sessions, CSRF, sign-in lock and rate limit, role hierarchy, `CurrentStaff`); email outbox (`notifications/`); forgot/set password and the first Super Admin command.
 - Phase 1a Search and price (`docs/specs/01-search-and-price.md`): branches, room types, inventory job and availability/quote (`branches/`, `rooms/`, `availability/`); frontend search bar, `/rooms`, room page and homepage carousels read the API.
-- Phase 1b Booking without a card (`docs/specs/02-booking-without-card/index.md`, six parts): Part 1 legal documents (`admin/LegalDocumentController`), Part 2 checkout intents and email codes (`reservations/`, `auth/EmailCodeService`), Part 3 verify and hand-off (`reservations/ReservationService`, `auth/ManageTokenService`), Part 4 manage view (`reservations/ManageBookingService`) and Part 5 manage and confirmed pages (frontend `features/booking/`) are merged. Part 6, `/book` and the code step (same folder), is built, not merged.
+- Phase 1b Booking without a card (`docs/specs/02-booking-without-card/index.md`, six parts): Part 1 legal documents (`admin/LegalDocumentController`), Part 2 checkout intents and email codes (`reservations/`, `auth/EmailCodeService`), Part 3 verify and hand-off (`reservations/ReservationService`, `auth/ManageTokenService`), Part 4 manage view (`reservations/ManageBookingService`), Part 5 manage and confirmed pages (frontend `features/booking/`) and Part 6 `/book` and the code step (same folder). All merged.
 
 Other staff and guest pages still use sample data. `context/progress-tracker.md` has the latest status. Do not assume features exist because the docs describe them.
 
