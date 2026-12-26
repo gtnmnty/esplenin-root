@@ -1,6 +1,6 @@
 # Spec 04 — Cancel and Pay Balance (Phase 1d)
 
-Status: Ratified
+Status: Implemented
 Scope items: 14, 15, 11 (the cancellation email)
 Date: 2026-12-25
 Written from: backend `c400576`, frontend `fde8070`, root `7d00cee`, `stripe-java` 35.0.0 (API version `2026-12-16.endive`)
