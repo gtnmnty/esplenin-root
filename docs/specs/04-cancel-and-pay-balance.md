@@ -42,7 +42,7 @@ Both are public, like the manage view: the token in the `X-Manage-Token` header 
 | --- | --- |
 | `POST /api/v1/manage/booking/cancel` | Cancels the booking and returns the updated manage view |
 | `POST /api/v1/manage/booking/payment` | Returns the client secret, the publishable key, the amount and the currency of the open balance payment, and creates it when there is none |
-| `GET /api/v1/manage/booking` | Existing. Adds `branchCode`; `balanceMinor` is 0 for a `CANCELLED` or `NO_SHOW` booking |
+| `GET /api/v1/manage/booking` | Existing. Adds `branchCode`; `balanceMinor` is 0 for a `CANCELLED` or `NO_SHOW` booking. `paymentOpen` says whether a card payment is still `PENDING` (added after the review, 2026-12-26) |
 
 #### Cancelling
 
@@ -52,7 +52,7 @@ Both are public, like the manage view: the token in the `X-Manage-Token` header 
   2. If it has an open balance payment, ask Stripe to cancel its PaymentIntent. No database transaction is open during the call.
   3. In one transaction: lock the reservation, check it again, set `CANCELLED`, `cancelled_at` and `GUEST_REQUEST`, release the remaining nights, mark the closed payment `CANCELED`, create the refunds, write the audit entry and queue the email.
 - **Stripe says the payment already succeeded**: the transaction records it as `SUCCEEDED` before it creates the refunds, so the refund and the email include it.
-- **Stripe does not answer, or cannot close the payment**: the booking is still cancelled and the row stays `PENDING`. If the payment succeeds later, the webhook records it and refunds it.
+- **Stripe does not answer, or cannot close the payment**: the booking is still cancelled and the row stays `PENDING`. If the payment succeeds later, the webhook records it and refunds it. A job also asks Stripe every 5 minutes (`app.stripe.open-payment-interval`) about the open payments of `CANCELLED` and `NO_SHOW` bookings: it closes them, or records and refunds them. So a success event that never arrives keeps no money (added after the review, 2026-12-26).
 - **A payment started meanwhile** [Proposed]. If the transaction finds an open payment that step 2 did not try to close, it rolls back and the steps run again.
 - **Nights released** [Settled: schema "release the remaining nights"]. A guarded update, in date order, takes one from `booked_rooms` and never goes below 0. "Remaining" means from today on, in the branch timezone [Proposed].
 - **Room assignment**: `room_id` and the approval values stay on the cancelled row as history [Settled: schema, `reservations`].
@@ -69,6 +69,7 @@ Both are public, like the manage view: the token in the `X-Manage-Token` header 
 - **One open payment for each booking** [Owner, decision 1]. The PaymentIntent is created at Stripe first, because the schema needs its id on the row. Then the row is saved as `PENDING` with the reservation locked.
 - **Reuse**: a later start reads the saved PaymentIntent and returns it. If Stripe has cancelled it, or its amount is not today's balance, the old one is closed, its row becomes `CANCELED`, and a new one is created.
 - **Two starts at once** [Proposed]: the Stripe idempotency key is made from the reservation id, the number of its earlier card payments and the amount, so both calls get the same PaymentIntent. The row guarantees it after Stripe forgets the key (at least 24 hours).
+- **Paid, but the event never came** (added after the review, 2026-12-26): when a start finds the open payment `succeeded` at Stripe, it records it at once and works out the balance again. Usually nothing is left, so the answer is `NOTHING_DUE`.
 - **When** [Owner, decision 2]: `PENDING` or `APPROVED`, balance above 0, and `checked_out_at` empty. This includes pay-after-checkout guests who want to pay early. Full balance only.
 - **A start that loses to a cancellation** closes its own PaymentIntent and answers `BOOKING_CLOSED`.
 - **Metadata**: the PaymentIntent carries `reservation_id` and nothing about the guest.
@@ -93,7 +94,7 @@ Both are public, like the manage view: the token in the `X-Manage-Token` header 
 
 #### Email
 
-- One new template, `BOOKING_CANCELLED`: name, reservation number, and either the refund amount or a line saying nothing was charged. It has no private link.
+- One new template, `BOOKING_CANCELLED`: name, reservation number, and either the refund amount or a line saying nothing was charged. It has no private link. If a card payment is still open because Stripe did not confirm that it was closed, the email says that it is refunded automatically if it went through, and never that nothing was charged (changed after the review, 2026-12-26).
 - Queued once for each booking, by its dedupe key.
 
 #### Pages
@@ -138,7 +139,7 @@ Both are public, like the manage view: the token in the `X-Manage-Token` header 
 - AC-6: A disputed or charged back payment is not refunded. An unpaid booking gets no refund row.
 - AC-7: Two cancellations at once release the nights once and refund once.
 - AC-8: The status, nights, refunds, audit entry (`RESERVATION_CANCELLED`, actor `GUEST`) and email are saved together or not at all.
-- AC-9: One email gives the reservation number and the refund amount, or says nothing was charged. It has no private link.
+- AC-9: One email gives the reservation number and the refund amount, or says nothing was charged. If a card payment is still open, it says that this payment is refunded if it went through, and not that nothing was charged. It has no private link.
 - AC-10: A wrong or expired link gets the same 404 and attempt limit as the manage view, on both new calls. A call without the CSRF token is refused.
 
 #### Part 2 — Balance payment (backend)
@@ -179,7 +180,7 @@ Both are public, like the manage view: the token in the `X-Manage-Token` header 
 - Staff check-in and check-out arrive in Phase 2. Until then the balance can also be paid after the check-out date.
 - Cancelling can take up to about a minute when a payment is open and Stripe does not answer (5 seconds to connect, 15 to read, 2 repeats).
 - A refund that fails still shows "is being refunded". Only the log reports it until Phase 2 adds the staff notice.
-- An open payment the guest leaves unpaid stays `PENDING` until the booking is paid or cancelled. If Stripe could not be reached during a cancellation, its row can stay `PENDING` for good. It counts for nothing.
+- An open payment the guest leaves unpaid stays `PENDING` until the booking is paid or cancelled. If Stripe could not be reached during a cancellation, its row stays `PENDING` until the job reaches Stripe. It counts for nothing until then.
 
 ### Owner decisions
 
