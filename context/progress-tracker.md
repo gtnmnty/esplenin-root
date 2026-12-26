@@ -8,7 +8,7 @@ Update this file after every meaningful implementation change.
 
 ## Current Goal
 
-- Next: 1e Booking history (Scope 13), which has no spec yet, so it starts with `/architect`. Phase 1d, Cancel and pay balance (Scope 14, 15, cancellation email of 11), from `docs/specs/04-cancel-and-pay-balance.md`, is complete (2026-12-26, see Completed). Phase 1c, Card payment (Scope 8, refund email of 11), from `docs/specs/03-card-payment.md`, is complete (2026-12-26, see Completed). Phase 1b, Booking without a card (`docs/specs/02-booking-without-card/index.md`), is complete: all six parts are merged (2026-12-25). 1a is built, see Completed. Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
+- Next: 1e Booking history (Scope 13), from `docs/specs/05-booking-history.md` (ratified 2026-12-26), starting with Part 1, link request and email. Phase 1d, Cancel and pay balance (Scope 14, 15, cancellation email of 11), from `docs/specs/04-cancel-and-pay-balance.md`, is complete (2026-12-26, see Completed). Phase 1c, Card payment (Scope 8, refund email of 11), from `docs/specs/03-card-payment.md`, is complete (2026-12-26, see Completed). Phase 1b, Booking without a card (`docs/specs/02-booking-without-card/index.md`), is complete: all six parts are merged (2026-12-25). 1a is built, see Completed. Phase 0 (Foundation) is done except staging (Part 5), deferred on 2026-12-13. Sign-in, roles and branch rules (Part 3) and first Super Admin and passwords (Part 4) are complete. Done before them: repositories, Docker Compose, V1 migration, CI and baseline (Part 1), backend base and V1 on Neon (Part 2)
 
 ## Completed
 
@@ -217,7 +217,7 @@ Update this file after every meaningful implementation change.
   - 1b Booking without a card (Scope 6, 7, 9, 10, 12, confirmation email of 11), with the legal documents: `docs/specs/02-booking-without-card/index.md`. Six parts: 1 legal documents, 2 create intent and code, 3 verify and hand-off, 4 manage view, 5 manage and confirmed pages, 6 `/book` and the code step. Built and merged (Parts 1 to 6, 2026-12-20 to 2026-12-25)
   - 1c Card payment (Scope 8, refund email of 11): `docs/specs/03-card-payment.md`, ratified 2026-12-25. Five parts: 1 card options and start payment, 2 webhook and the paid reservation, 3 room gone, refunds and orphan payments (1 to 3 backend), 4 confirmation and manage pages, 5 page policy, `/book` and `/book/payment` (4 and 5 frontend). All merged (2026-12-25), both checks done (2026-12-26)
   - 1d Cancel and pay balance (Scope 14, 15, cancellation email of 11): `docs/specs/04-cancel-and-pay-balance.md`, ratified 2026-12-25. Four parts: 1 cancel, 2 balance payment (1 and 2 backend), 3 manage page, 4 `/manage/payment` (3 and 4 frontend). All merged (2026-12-25), review findings fixed and documents synced (2026-12-26)
-  - 1e Booking history (Scope 13)
+  - 1e Booking history (Scope 13): `docs/specs/05-booking-history.md`, ratified 2026-12-26. Four parts: 1 link request and email, 2 list, session and manage access (1 and 2 backend), 3 `/history` and `/history/bookings`, 4 `/manage` with a session (3 and 4 frontend). Not started
 - Not in any phase yet, and both needed before production: the data retention job and the hourly backups (see Before production). The owner picks the phase; S14 is locked
 
 ## Open Questions
@@ -231,9 +231,12 @@ Update this file after every meaningful implementation change.
 - Phase 1b (Spec 02, 2026-12-20):
   - `BOOKING_CODE_SECRET` (at least 32 characters, the key for the email code hash) is set in `.env`, `.env.staging` and `.env.production` (owner, 2026-12-25). The app refuses to start without it. Tests use their own value
   - Docs sync after the build: S04 page 4 (balance and limit checks at submit, not on email entry; card options off in 1b; the phone hint), page 6 (the confirmed page shows no summary) and page 7 (`/manage#token=`), S08 (booking rate limits, hourly intent cleanup), and `architecture.md` and `code-standards.md` where they name the `/manage` path
-  - History link form (found planning Parts 5 and 6, 2026-12-24): the manage link moved to the fragment so no server logs the token. Decide in 1e whether `/history/[token]` follows
+  - History link form (found planning Parts 5 and 6, 2026-12-24): the manage link moved to the fragment so no server logs the token. Settled by Spec 05 (2026-12-26): the link is `/history/bookings#token=<token>`
   - Branch code in the manage response (found planning Parts 5 and 6, 2026-12-24): settled by Spec 04 (2026-12-25), which adds `branchCode`. Done in 1d Parts 1 and 3: the Cancel dialog's link opens `/rooms` with the branch and guests
   - A test booking frees its room only when it is cancelled from its manage link (since 1d): reset the dev database when a branch sells out. A guest who loses both the page and the email has no recovery until staff resend (Phase 2) or booking history (1e)
+- Phase 1e (Spec 05, 2026-12-26):
+  - Docs sync to do in the project documentation, which needs the owner's go: S04 page 8 (`/history/bookings#token=`) and S08 (3 history-link requests per email and 5 per IP in 15 minutes, a 30-minute history session)
+  - Assumed in the spec, not asked: a new link also revokes the address's live sessions; the email uses the `guest_locale` of the newest reservation; the new public POSTs follow the CSRF handling of the checkout POSTs (check in Part 1)
 - Phase 1d (Spec 04, 2026-12-25):
   - Docs sync still to do in the project documentation, which needs the owner's go: S04 pages 6 and 7 (`/manage#token=`, the balance can be paid until check-out, `/manage/payment`), S08 (10 payment starts and 10 wrong manage links per IP in 15 minutes, refund job every 30 seconds, open payment job every 5 minutes), S10 (hourly intent cleanup, the two payment jobs) and Partially refunded in the payment status lists
   - Test gap: no test compares the staff roles on `POST /manage/booking/payment`, as TC-006-20 does for the other guest endpoints
@@ -267,7 +270,7 @@ Update this file after every meaningful implementation change.
   - In a production build, unknown ids on `/rooms/[id]`, `/legal/[doc]`, `/history/[token]`, `/book`, `/book/payment`, `/booking/[id]/confirmed` and `/manage/[token]` show the 404 page with `noindex`, but answer HTTP 200 (the partial prerender shell is sent first). Dev answers 404. Revisit when these pages read real data
   - Docs sync needed (S02, S04, S08) for the owner decisions of 2026-12-05 below: branch closure emails guests, staff Reactivate, payment cap, legal version rule, revenue per currency
   - Staff Reactivate: decided, but not built until S04 lists it
-  - The expired history link text hard-codes "30 days"; read the S08 value when the history API exists
+  - The expired history link text hard-codes "30 days". Settled by Spec 05 (2026-12-26): the page texts name no number of days (AC-25); done in 1e Part 3
 - `/history`: the `design/auth/html/booking.html` mockup asks for a booking reference and an email. S04 page 8 asks for the email only, which was built
 - Refresh reuse after a reload (audit `reports/07-frontend-sign-in-part-3c-audit.md`, M-2, 2026-12-02): if the page reloads after the backend rotates the refresh token but before the browser gets the answer, the next request sends the old token again. The backend ends the session and logs `REFRESH_REUSE`, and the person must sign in again. It showed up in an early Playwright test that reloaded two tabs at once, so a quick reload is enough, not only a slow connection. Accepted for now. Decide again if staff pages get forms where a sign-out loses work, or if staging logs show many `REFRESH_REUSE` warnings. Option if needed: the backend accepts the last used token for a few seconds. That reverses the "no grace window" decision of 2026-12-01 and weakens theft detection for that time
 
@@ -405,6 +408,13 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - A rule refusal at verify closes the code dialog, and `/book` reacts as for the same code at step 1
   - Page texts state no S08 number (code life, unpaid limit, link life). The code length is one frontend constant, and wait times come from `Retry-After`. Reason: no endpoint returns these settings
   - Browser tests: every state mocks the browser's `/api/v1` calls; one separate spec runs the whole flow for real with a new email and the code from Mailpit, and leaves one booking per run
+- Phase 1e decisions (owner, 2026-12-26, from `/architect`; all six are in `docs/specs/05-booking-history.md`):
+  - A history session opens the three manage endpoints through `X-History-Session` plus `X-Booking-Number`, in place of `X-Manage-Token`. Reason: cancel, payment and the view stay written once; the reservation number alone still opens nothing
+  - The history link is `/history/bookings#token=<token>`, and `/history/[token]` is deleted. Departs from S04 page 8. Reason: a path would put raw tokens in the frontend host's request logs, as for the manage link
+  - No email goes to an address with no bookings; the answer is the same either way. Reason: the form must not mail any address a stranger types
+  - Values S08 does not give: 3 link requests per email and 5 per IP in 15 minutes; a history session lasts a fixed 30 minutes, not extended by use; wrong history links and sessions share the 10 wrong links per IP with manage links
+  - The list returns no email address, newest check-in first, in pages of 20 (maximum 50)
+  - An unknown, expired, revoked or other-purpose history token gets the same 404, so no page text names a number of days; only the email does
 - Phase 1d decisions (owner, 2026-12-25, from `/architect`; all five are in `docs/specs/04-cancel-and-pay-balance.md`):
   - A booking has at most one open balance payment, saved as a `PENDING` row in `payments` and reused by a reload or a second tab. Reason: Stripe's idempotency key can expire after 24 hours, and an old tab could then pay twice
   - The balance can be paid online until check-out, in full only. S08 wins over S04, which shows the button only before check-in. After check-out the guest pays at the hotel
