@@ -32,7 +32,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 - **Second way into the manage endpoints**: `GET /manage/booking`, `POST /manage/booking/cancel` and `POST /manage/booking/payment` accept `X-History-Session` plus `X-Booking-Number` in place of `X-Manage-Token`. The server checks that the session is live and that the booking's `guest_email` equals the session's email. Reason: cancel, payment and the view stay written once in `ManageBookingService`; only the "who is asking" step gets a second branch. The reservation number is already on the guest's screen, and alone it still opens nothing.
 - **Fragment link**: the emailed link is `/history/bookings#token=<token>`, a static page that reads the fragment in the browser and sends the token in the `X-History-Token` header. `/history/[token]` is deleted. Reason: a path reaches the frontend host on every page load and would put raw tokens in its request logs (the reason Spec 02 gave for `/manage#token=`). This departs from S04 page 8. A separate page is used, not `/history#token=`, because the form sits in the auth shell and the list in the guest shell.
 - **No email to an address with no bookings**: the answer and its timing are the same either way, because the email goes through the outbox. Reason: the form must not mail any address a stranger types. Forgot password works the same way.
-- **Values S08 does not give**: 3 link requests per email and 5 per IP in 15 minutes (the forgot-password numbers); a history session lasts 30 minutes from the moment it is created and use does not extend it; wrong history links and wrong sessions count in the existing 10 wrong links per IP in 15 minutes, shared with wrong manage links. Reason for a fixed session: a sliding one needs a write on every request and can be kept alive forever by a stolen tab.
+- **Values S08 does not give**: 3 link requests per email and 5 per IP in 15 minutes (the forgot-password numbers); a history session lasts 30 minutes from the moment it is created and use does not extend it; wrong history links and wrong sessions count in the existing 10 wrong links per IP in 15 minutes, shared with wrong manage links; 30 session starts per IP in 15 minutes, with a good link or not (added on 2026-12-26 after the review, value chosen in the build). Reason for a fixed session: a sliding one needs a write on every request and can be kept alive forever by a stolen tab.
 - **List content**: the email address is not returned (the manage view returns no guest details either, Spec 02 AC-36). Order: check-in date, newest first, then creation time, newest first. Paging: `page` and `size`, default 20, maximum 50.
 - **One answer for every dead link**: an unknown, expired, revoked or other-purpose token gets the same 404, as manage links do. So no page text names a number of days; only the email does, from the setting. This closes the tracker note about the hard-coded "30 days".
 
@@ -45,6 +45,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 | Link lifetime, 30 days | S08; new setting `app.booking.history-link-ttl` | Decided |
 | Session lifetime, 30 minutes | Owner 2026-12-26; new setting `app.booking.history-session-ttl` | Decided |
 | Request limits, 3 per email and 5 per IP in 15 minutes | Owner 2026-12-26; new settings `app.booking.history-links-per-email` and `history-links-per-ip`, existing `rate-limit-window` | Decided |
+| Session-start limit, 30 per IP in 15 minutes | Review fix 2026-12-26; new setting `app.booking.history-sessions-per-ip`, existing `rate-limit-window` | Decided |
 | Wrong-link limit, 10 per IP in 15 minutes | Existing `app.booking.wrong-manage-links-per-ip` | Decided |
 | Link token and session token | `Tokens.newToken()`; only the SHA-256 is stored, in `guest_tokens` | Decided |
 | Link address in the email | `app.frontend-url` + `/history/bookings#token=` | Decided |
@@ -61,7 +62,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 - AC-1: `POST /api/v1/history/link` with an address that has a reservation answers 202 with no body, stores one `HISTORY` token for the lower-cased address as SHA-256 only, expiring exactly 30 days later, and queues one `BOOKING_HISTORY_LINK` email to that address only, with the link `<frontend>/history/bookings#token=<raw>`.
 - AC-2: An address with no reservation gets the same 202; no token and no email exist afterwards. Upper case and outer spaces still match.
 - AC-3: An empty, malformed or over-254-character email answers 400 and stores nothing.
-- AC-4: A second request for the same address revokes the first link and every live history session of that address in the same transaction. The old link answers 404, and one live `HISTORY` row remains.
+- AC-4: A second request for the same address revokes the first link and every live history session of that address in the same transaction. The old link answers 404, and one live `HISTORY` row remains. The first link's email is stopped if it is still waiting.
 - AC-5: Two requests at the same moment for one address both answer 202, leave exactly one live link and cause no 500.
 - AC-6: The 4th request for one email in 15 minutes answers 429 with `Retry-After`, from any IP, with or without bookings. The 6th from one IP does the same across emails. A refused request stores and sends nothing, and requests work again after the window.
 - AC-7: The raw token is in no log and no response. The outbox holds it only until the email is sent.
@@ -76,7 +77,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 - AC-13: Names of an inactive branch or room type still show, and the total is the reservation's own.
 - AC-14: A missing, empty, malformed, unknown, revoked or other-purpose token (a manage token, a history session) gets the same 404. The link works one second before its expiry and is 404 at it.
 - AC-15: Wrong history links and wrong sessions count with wrong manage links: after 10 from one IP in 15 minutes every such request is 429 with `Retry-After`, valid ones too. A valid link uses no attempt, and parallel wrong links never get more than 10 answers of 404.
-- AC-16: `POST /api/v1/history/session` with a live history token answers 200 with `{token}` and stores a `HISTORY_SESSION` for the same email, hash only, expiring 30 minutes later. A wrong token is handled as in AC-14.
+- AC-16: `POST /api/v1/history/session` with a live history token answers 200 with `{token}` and stores a `HISTORY_SESSION` for the same email, hash only, expiring 30 minutes later. A wrong token is handled as in AC-14. After 30 starts from one IP in 15 minutes, good or wrong, the next is 429 with `Retry-After` and stores nothing; the list and the manage calls do not count.
 - AC-17: With `X-History-Session` and `X-Booking-Number` of a booking under that email, `GET /manage/booking`, `POST /manage/booking/cancel` and `POST /manage/booking/payment` answer and act exactly as with that booking's manage token, including the refunds, the cancellation email and the `GUEST` audit row.
 - AC-18: A session with a booking number of another address, an unknown or missing number, an expired or revoked session, a history token sent as a session, or a session sent as a manage token or a history token gets the same 404 and uses one wrong-link attempt. A reservation number alone still opens nothing.
 - AC-19: A session works one second before 30 minutes and is 404 at it. Using it does not move the expiry.
@@ -105,7 +106,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 - A new link also revokes the address's live history sessions. It is the guest's only way to cut off a leaked link.
 - The email is written in the `guest_locale` of the address's newest reservation.
 - Requesting a link, listing and opening write no audit row, because no reservation changes. Actions through a session are audited as they are through a manage link.
-- One link may start any number of sessions; only the expiry limits them.
+- One link may have any number of live sessions; only their expiry and the limit on starts per IP (AC-16) hold them back.
 - The request limiter is in memory per instance, like forgot password. Move it to Redis before running more than one API instance.
 - The two new public POSTs follow the CSRF handling of the checkout POSTs. Not checked while planning.
 
