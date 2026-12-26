@@ -1,6 +1,6 @@
 # Spec 05 — Booking history (Phase 1e)
 
-Status: Ratified
+Status: Implemented
 Scope items: 13 (also the history parts of TC-006-03 and TC-012-04, and schema section 7 "Guest access without accounts" rule 2)
 Date: 2026-12-26
 
@@ -46,6 +46,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 | Session lifetime, 30 minutes | Owner 2026-12-26; new setting `app.booking.history-session-ttl` | Decided |
 | Request limits, 3 per email and 5 per IP in 15 minutes | Owner 2026-12-26; new settings `app.booking.history-links-per-email` and `history-links-per-ip`, existing `rate-limit-window` | Decided |
 | Session-start limit, 30 per IP in 15 minutes | Review fix 2026-12-26; new setting `app.booking.history-sessions-per-ip`, existing `rate-limit-window` | Decided |
+| Shortest answer time of an allowed link request, 500 ms | Chosen in the build, so the time does not show whether bookings exist; new setting `app.booking.history-link-min-response` | Decided |
 | Wrong-link limit, 10 per IP in 15 minutes | Existing `app.booking.wrong-manage-links-per-ip` | Decided |
 | Link token and session token | `Tokens.newToken()`; only the SHA-256 is stored, in `guest_tokens` | Decided |
 | Link address in the email | `app.frontend-url` + `/history/bookings#token=` | Decided |
@@ -112,7 +113,6 @@ All by the owner on 2026-12-26, in the `/architect` session.
 
 ## Open decisions
 
-- Docs sync in the project documentation, which needs the owner's go: S04 page 8 (the fragment link and `/history/bookings`) and S08 (the request limits and the session length).
 - Expired and revoked `guest_tokens` rows are deleted only by the data retention job, which is in no phase yet (see Before production in the tracker). The owner picks the phase.
 
 ## How to build it
