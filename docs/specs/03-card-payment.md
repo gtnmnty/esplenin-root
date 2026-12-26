@@ -1,6 +1,6 @@
 # Spec 03 — Card Payment (Phase 1c)
 
-Status: Ratified
+Status: Implemented
 Scope items: 8, 11 (the email for a paid booking that could not be completed, with its refund)
 Date: 2026-12-25
 Written from: backend `be037d3`, frontend `2650b72`, root `3013241`, `stripe-java` 35.0.0 (API version `2026-12-16.endive`)
