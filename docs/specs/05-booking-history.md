@@ -91,7 +91,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 - AC-25: No token or a malformed one shows the dead-link state without a call. A 404 shows the same state with "Request a new link" to `/history` and is not repeated by itself. A 429 and a failed request each have their own state. No text names a number of days.
 - AC-26: An address whose list is empty shows the empty state. Previous and Next show when there is more than one page.
 - AC-27: Open calls the session endpoint and goes to `/manage#session=<token>&booking=<number>`. A refused Open shows its state and stays on the list. Back returns to the list.
-- AC-28: `/history/[token]` answers 404 and `features/history/sample-data.ts` is deleted. New texts exist in English, French, Japanese and Chinese.
+- AC-28: `/history/[token]` answers 404 and `features/history/sample-data.ts` is deleted. Every new text of Parts 3 and 4 exists in each locale folder under `frontend/messages/` (English only today; translations come in Phase 5).
 
 ### Part 4: `/manage` with a session (frontend)
 
@@ -118,7 +118,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 
 1. Part 1, backend, branch `feature/13-history-link`: the new settings in `AppProperties.Booking` and `application.yaml`; `HistoryTokenService` in `auth/` (issue under an advisory lock, revoke, resolve); the request limiter; `BookingHistoryController` and its service in `reservations/`; the `BOOKING_HISTORY_LINK` template; the `SecurityConfig` permit. Tests for AC-1 to AC-9.
 2. Part 2, backend, branch `feature/13-history-list`: the list query and its DTO; the session endpoint; the second branch in `ManageBookingService.reservationOf`, sharing the wrong-link limiter. Tests for AC-10 to AC-21.
-3. Part 3, frontend, branch `feature/13-history-pages`: wire `EmailForm`; the new `/history/bookings` page and the `features/history/` API; delete the path route and the sample data; messages in four languages; `e2e/history-pages.spec.ts` with mocked calls.
+3. Part 3, frontend, branch `feature/13-history-pages`: wire `EmailForm`; the new `/history/bookings` page and the `features/history/` API; delete the path route and the sample data; messages in English; `e2e/history-pages.spec.ts` with mocked calls.
 4. Part 4, frontend, branch `feature/13-manage-session`: one credential type in `manage-api.ts`, `ManageView` and `manage-payment.tsx`; the session-ended state; extend the manage browser tests.
 5. Update `context/test-cases.md` (TC-013-01, TC-013-02, TC-006-03, TC-012-04) and `context/progress-tracker.md` after each part.
 
