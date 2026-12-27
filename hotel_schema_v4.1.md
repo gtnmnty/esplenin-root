@@ -612,7 +612,7 @@ One row per room type per night: how many rooms exist and how many are booked. T
 | --- | --- | --- | --- |
 | `room_type_id` | uuid | Yes | FK to `room_types`. Part of the primary key. |
 | `stay_date` | date | Yes | The night, in the branch timezone. Part of the primary key. |
-| `total_rooms` | int | Yes | Active rooms of this type (in every building of the branch) minus rooms blocked that night. Kept up to date by the inventory maintenance job and by room changes and blocks (section 7). |
+| `total_rooms` | int | Yes | Active rooms of this type (in every `ACTIVE` building of the branch) minus rooms blocked that night. Kept up to date by the inventory maintenance job and by room changes and blocks (section 7). |
 | `booked_rooms` | int | Yes | Default 0. Rooms held by `PENDING` and `APPROVED` reservations. A `CANCELLED` or `NO_SHOW` reservation releases its nights. |
 | `updated_at` | timestamptz | Yes | When the counts last changed. |
 
@@ -1762,12 +1762,13 @@ WHERE room_type_id = :roomTypeId AND stay_date = :night AND booked_rooms <= tota
 
 **Inventory maintenance**
 1. A daily job (and the code that adds, retires or blocks a room) keeps `room_type_inventory` filled. For every active room type it makes sure a row exists for each night from today (branch timezone) up to today + `max_advance_booking_days` + `max_stay_nights` + 7. With the default settings that is 5 + 14 + 7 = 26 nights.
-2. `total_rooms` is the number of active rooms of the type minus rooms blocked that night. New rows start with `booked_rooms = 0`:
+2. `total_rooms` is the number of active rooms of the type in `ACTIVE` buildings minus rooms blocked that night. A room in an `INACTIVE` or `UNDER_RENOVATION` building is not counted, so it is not sold. New rows start with `booked_rooms = 0`:
 
 ```sql
 INSERT INTO room_type_inventory (room_type_id, stay_date, total_rooms, booked_rooms, updated_at)
 SELECT rt.id, d::date,
        (SELECT count(*) FROM rooms r
+         JOIN buildings g ON g.id = r.building_id AND g.status = 'ACTIVE'
          WHERE r.room_type_id = rt.id AND r.is_active
            AND NOT EXISTS (SELECT 1 FROM room_blocks b
                            WHERE b.room_id = r.id AND b.released_at IS NULL
@@ -2116,5 +2117,5 @@ Each enum is a Java `enum` stored as `varchar` with a `CHECK`, using the upper-c
 - `UNPAID`, `PARTIALLY_PAID`, `PAID`, `PARTIALLY_REFUNDED`, `REFUNDED`. Derived from `payments`, ignoring `DISPUTED` and `CHARGED_BACK` rows.
 
 **Audit action constants** (`audit_logs.action`, plain strings)
-- `EMPLOYEE_INVITED`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `ORPHAN_PAYMENT_REFUNDED`.
+- `EMPLOYEE_INVITED`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ROOM_RELEASED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `ORPHAN_PAYMENT_REFUNDED`.
 - `RESERVATION_MARKED_NO_SHOW` stores `auto: true` (job) or `auto: false` (employee) in `after_data`. `ROOM_CLEANING_STARTED` is written by `SYSTEM` at check-out.
