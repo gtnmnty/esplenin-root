@@ -43,7 +43,7 @@ Backend, one package per feature area (controller → service → repository):
 - `audit` — append-only audit log
 - `admin` — global settings, master lists, legal versions, data requests
 
-Table owners (decided 2026-11-28). Each package keeps its entities in `models/entity/` and its enums in `models/enums/`; base classes and enums used by several features live in `common/models/`. Other packages reach these tables only through the owner's service.
+Table owners (decided 2026-11-28). Each package keeps its entities in `models/entity/` and its enums in `models/enums/`; base classes and enums used by several features live in `common/models/`. Other packages reach these tables only through the owner's service. Where a call would close a circle between two packages, the lower one publishes an event and the higher one handles it with `@EventListener` in the same transaction (`reservations/ReservationProblemListener`).
 
 | Package | Tables |
 | --- | --- |
