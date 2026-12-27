@@ -103,10 +103,10 @@ The numbers follow the order in which the criteria were agreed, so AC-38 to AC-4
 ### Part 1: read bookings (backend)
 
 - AC-1: Every `/api/v1/staff/**` endpoint answers 401 when signed out and works for all four staff roles.
-- AC-2: A booking or a `branchId` of another branch gets 404. A Super Admin can open any booking, and gets 400 on a search or a summary without `branchId`.
-- AC-3: Search matches the start of a reservation number, or any part of a guest name or email, ignoring case. `%` and `_` match literally. Status and a check-in date range narrow it further.
+- AC-2: A booking or a `branchId` of another branch gets 404. A Super Admin can open any booking, and gets 400 on a search or a summary without `branchId` and 404 for a branch that does not exist.
+- AC-3: Search matches the start of a reservation number, or any part of a guest name or email, ignoring case. `%` and `_` match literally. Status and a check-in date range narrow it further. A date before 1970 or after 9999 gets 400.
 - AC-4: Pending results come earliest check-in first; all others come latest check-in first. Paging is stable. `size` defaults to 20, and over 100 or under 1 gets 400.
-- AC-5: A row shows reservation number, guest name, room type, theme, dates, status, payment status, paid, balance and room number. Payment status, paid and balance equal those on the guest's manage page.
+- AC-5: A row shows reservation number, guest name, room type, theme, dates, status, payment status, paid, balance, room number and building name (room numbers repeat between buildings; added 2026-12-27). Payment status, paid and balance equal those on the guest's manage page.
 - AC-6: The details add contact data, special requests, price lines, tax lines, payment option, refunds with amount and status, who approved, and the cancellation code and reason. No token, Stripe id, idempotency key or other internal field appears.
 - AC-7: The summary returns the branch name, the currency, today, and the Pending and Arrivals counts. "Today" changes at midnight in the branch timezone.
 - AC-41: The inventory job does not count a room in a building that is `INACTIVE` or `UNDER_RENOVATION`, so search and booking cannot sell it. When more rooms are booked than remain, `total_rooms` stops at `booked_rooms` and an error is logged, as today.
@@ -122,7 +122,7 @@ The numbers follow the order in which the criteria were agreed, so AC-38 to AC-4
 
 ### Part 3: actions (backend)
 
-- AC-14: The room list of a booking has only active rooms of its room type and branch, in an `ACTIVE` building, with no unreleased block and no Approved booking on any night of the stay.
+- AC-14: The room list of a booking has only active rooms of its room type and branch, in an `ACTIVE` building, with no unreleased block and no Approved booking on any night of the stay. Each room shows its number and its building.
 - AC-15: Assigning sets the room, `APPROVED`, who, when and the no-show cutoff. It writes `RESERVATION_APPROVED` with the employee, notifies the rest of the branch, and queues one approval email that names no room number. No payment is needed first.
 - AC-16: A room of another type or branch, a retired or blocked room, or a room in a closed building is refused. A room that is taken on any night gets 409.
 - AC-17: Two receptionists assign one room to overlapping bookings at once: exactly one succeeds and the other gets 409, never 500.
