@@ -17,7 +17,7 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05, S06, S07, S08, S09, S12)
 | Cache / limits | Redis 8.2.x, Caffeine, Bucket4j + Resilience4j | Shared cache, rate-limit counters, local cache, circuit breaker |
 | Edge | NGINX on Oracle | TLS, load balancer, first rate limit, static/public cache |
 | Email | Spring Boot Mail + Thymeleaf; Mailpit (dev), Brevo (staging/prod) | Queued, retried, localized emails |
-| Jobs | Spring `@Scheduled` + ShedLock + `@Async` | One instance runs each job |
+| Jobs | Spring `@Scheduled` + ShedLock + `@Async` | One instance runs each job. Each job has a scheduler thread of its own (pool of 6), so one that waits for Stripe holds up no other; add a thread with every new job |
 | Mapping / docs | MapStruct, Lombok, springdoc-openapi | DTO mapping, boilerplate, OpenAPI JSON (Swagger UI only with the local `swagger-ui` Maven profile) |
 | Frontend data | TanStack Query, React Hook Form + Zod, next-intl | Fetching, forms, translations |
 | PDF | OpenPDF / Flying Saucer | Invoices, receipts, reports (PDF only) |
@@ -91,12 +91,12 @@ Schema lives in `hotel_schema_v4.1.md` (39 tables), written to follow v0.3 plus 
 - The manage token is in the URL fragment (`/manage#token=`) and goes to the API only in the `X-Manage-Token` header. `/manage/payment` loads Stripe's script, so the token is not in its address: it waits in the tab's session storage and is removed when the guest goes back or finishes. A history session and its booking number are kept the same way (`/manage#session=&booking=`)
 - A tab that has opened `/manage` or `/history/bookings` is marked in its session storage (a flag, never the token). From then on `/book` opens `/book/payment` with a full page load, so Back cannot put a private link beside Stripe's script
 - Role and branch are checked on the server for every request. `proxy.ts` is a convenience only. Receptionist, Supervisor and Manager see only their own branch; Super Admin sees all. Another branch's record returns 404
-- CSRF token/header on every state-changing request, sign-in included (`__Host-XSRF-TOKEN` cookie readable by JavaScript, sent back as `X-XSRF-TOKEN`; a new token after sign-in); refresh cookie limited to the session path; CORS limited to known origins (an unknown `Origin` gets 403)
+- CSRF token/header on every state-changing request, sign-in included (`__Host-XSRF-TOKEN` cookie readable by JavaScript, sent back as `X-XSRF-TOKEN`). Only sign-in replaces the token; every other answer leaves it alone, because the staff pages send calls side by side. Refresh cookie limited to the session path; CORS limited to known origins (an unknown `Origin` gets 403)
 
 ## Invariants
 
 1. A room type is never sold more than it has rooms: each night is claimed with a guarded update on `room_type_inventory`, in date order
-2. Two reservations cannot hold the same room on overlapping dates (exclusion constraint on Pending and Approved)
+2. Two reservations cannot hold the same room on overlapping dates (exclusion constraint on Pending and Approved). Assigning a room locks the reservation, then the room, always in this order
 3. Reservations and payments are never deleted, only cancelled or voided. The audit log is append-only
 4. The server calculates all prices, taxes, totals and refunds. Never trust the browser
 5. Raw card numbers, expiry or CVV never appear in any form, log or column
@@ -107,5 +107,5 @@ Schema lives in `hotel_schema_v4.1.md` (39 tables), written to follow v0.3 plus 
 10. Tokens (invitation, reset, manage, history) are stored hashed, single-purpose, and never appear in logs, Sentry or PostHog (`/manage`, `/history` paths)
 11. Database changes only through Flyway migrations, forward only
 12. Every automatic refund needs no approver; goodwill refunds follow the Supervisor limit, then Manager / Super Admin. Nobody decides their own approval request
-13. Every reservation starts as Pending. Statuses are Pending, Approved, Cancelled, No Show. Cancelled and No Show are final
-14. A booking has at most one open balance payment (a `PENDING` card row in `payments`), and it never counts as paid. Cancelling wins over it: it is closed at Stripe first, and a charge that still goes through is refunded automatically. A job settles the open payments of cancelled and no-show bookings
+13. Every reservation starts as Pending. Statuses are Pending, Approved, Cancelled, No Show. Cancelled and No Show are final. Guest cancel, staff cancel, No Show and the overdue job close a booking through one path (`ReservationService.close`): it frees the remaining nights, refunds everything held, and tells the branch and the guest. The overdue job runs every 15 minutes; once the check-in date has ended in the branch, it marks an Approved booking without check-in No Show and cancels a Pending one
+14. A booking has at most one open balance payment (a `PENDING` card row in `payments`), and it never counts as paid. Closing the booking wins over it: it is closed at Stripe first, with no transaction open, and a charge that still goes through is refunded automatically. A job settles the open payments of cancelled and no-show bookings
