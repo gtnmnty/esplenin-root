@@ -1,6 +1,6 @@
 # Spec 06 — Queue and rooms (Phase 2a)
 
-Status: Ratified
+Status: Implemented
 Scope items: 21 (branch data), 23, 26, 27, 34, 37 (also the approval, no-show and Pending expiry emails of 11)
 Date: 2026-12-26
 
@@ -63,7 +63,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 
    The person who acted gets no notice of their own action. Super Admins get problems only. Read is personal. Someone who joins later does not see older notices. Reason: no document names the recipients; the schema and S04 disagree on failed emails, and the desk can call the guest.
 3. **No sample data in desk sections**: unbuilt sections and actions say "not available yet". The Supervisor, Manager and Super Admin sections of their own keep sample data until Phases 3 and 4, with a visible "Sample data" label. Reason: real and invented guests must not look the same on one page.
-4. **Release room**: Receptionist or higher, Approved and not checked in, reason required. The nights stay claimed, no money moves, and it is not a date change. The guest gets no email: S04 shows guests their room only after check-in. Reason: the schema and S03 tell staff to move a booking off a room before blocking it, but no document gives them an action for it.
+4. **Release room**: Receptionist or higher, Approved and not checked in, until the check-in date ends in the branch timezone, reason required. The nights stay claimed, no money moves, and it is not a date change. The guest gets no email: S04 shows guests their room only after check-in. Reason: the schema and S03 tell staff to move a booking off a room before blocking it, but no document gives them an action for it.
 5. **Search text travels in the request body** (`POST /api/v1/staff/reservations/search`). Reason: in a URL, guest names and emails would reach server logs.
 6. **One branch at a time**: Receptionist, Supervisor and Manager always get their own branch. A Super Admin must name one; "All" asks for a branch in desk sections. Reason: "today", the currency and the rooms mean something only within one branch.
 7. **Notices store the reservation number**, never the guest's name or email. Reason: anonymizing a guest does not reach `notifications`.
@@ -107,7 +107,7 @@ The numbers follow the order in which the criteria were agreed, so AC-38 to AC-4
 - AC-3: Search matches the start of a reservation number, or any part of a guest name or email, ignoring case. `%` and `_` match literally. Status and a check-in date range narrow it further. A date before 1970 or after 9999 gets 400.
 - AC-4: Pending results come earliest check-in first; all others come latest check-in first. Paging is stable. `size` defaults to 20, and over 100 or under 1 gets 400.
 - AC-5: A row shows reservation number, guest name, room type, theme, dates, status, payment status, paid, balance, room number and building name (room numbers repeat between buildings; added 2026-12-27). Payment status, paid and balance equal those on the guest's manage page.
-- AC-6: The details add contact data, special requests, price lines, tax lines, payment option, refunds with amount and status, who approved, and the cancellation code and reason. No token, Stripe id, idempotency key or other internal field appears.
+- AC-6: The details add contact data, special requests, price lines, tax lines, payment option, refunds with amount and status, who approved, and the cancellation code and reason. They also carry the ids the actions need: the branch, and for each refund its id and whether "Refund again" takes it. No token, Stripe id, idempotency key or any other internal field appears.
 - AC-7: The summary returns the branch name, the currency, today, and the Pending and Arrivals counts. "Today" changes at midnight in the branch timezone.
 - AC-41: The inventory job does not count a room in a building that is `INACTIVE` or `UNDER_RENOVATION`, so search and booking cannot sell it. When more rooms are booked than remain, `total_rooms` stops at `booked_rooms` and an error is logged, as today.
 
@@ -127,7 +127,7 @@ The numbers follow the order in which the criteria were agreed, so AC-38 to AC-4
 - AC-16: A room of another type or branch, a retired or blocked room, or a room in a closed building is refused. A room that is taken on any night gets 409.
 - AC-17: Two receptionists assign one room to overlapping bookings at once: exactly one succeeds and the other gets 409, never 500.
 - AC-18: Assigning a booking that is not Pending, or whose check-in date has ended in the branch timezone, gets 409.
-- AC-19: Release needs a reason, an Approved booking and no check-in. It clears the room, the approval and the cutoff, sets `PENDING`, keeps the nights and the money, and writes `ROOM_RELEASED` with the reason. Assigning again for the same dates sends no second approval email.
+- AC-19: Release needs a reason, an Approved booking, no check-in and a check-in date that has not ended in the branch timezone (owner decision, 2026-12-27: later, no room could be assigned again and a no-show would be recorded as a cancellation). It clears the room, the approval and the cutoff, sets `PENDING`, keeps the nights and the money, and writes `ROOM_RELEASED` with the reason. Assigning again for the same dates sends no second approval email.
 - AC-20: Staff cancel works on Pending and Approved bookings before check-in, with an optional note. It frees the remaining nights, refunds everything held, stores `STAFF_REQUEST` and the employee, notifies the rest of the branch and emails the guest. A second attempt gets 409.
 - AC-21: No Show by hand works on Approved bookings from the check-in date on, and gets 409 before it. It frees the remaining nights, refunds everything held, writes `RESERVATION_MARKED_NO_SHOW` with `auto: false`, notifies the rest of the branch and emails the guest. No outstanding balance is created.
 - AC-22: Card refunds go to Stripe. Refunds of cash, transfer and external card payments stay `PENDING`.
@@ -168,6 +168,13 @@ Recording a failed card refund as returned another way (owner, 2026-12-26). It i
 - The `check_refund` trigger refuses such a row today, because provider and method must match the payment. A forward migration in 2c allows it only when the payment has a failed card refund and the new row is cash or bank transfer. The total still may not exceed the payment, and a disputed payment is still refused. The schema file changes with that migration.
 - After it is recorded, "Refund again" is refused for that amount.
 - Remaining risk: the guest can still dispute the card payment with the bank afterwards. The recorded refund and its reference are the hotel's evidence.
+
+## Notes for 2b and 2c
+
+Found by the audit of Part 6 (2026-12-27, report 18). Neither can happen before those phases.
+
+- 2b, check-in: the server refuses Release, Cancel and No Show once the guest is checked in, but the row and the details do not say that a guest is checked in. Add that field, and switch the three actions off with their own reason.
+- 2c, cash and bank transfer: the Cancel and No Show dialogs say that the money held is refunded automatically. That is true for cards only. Have the server send the amount held in two parts, card and manual, and tell staff what to hand back.
 
 ## Assumptions
 
