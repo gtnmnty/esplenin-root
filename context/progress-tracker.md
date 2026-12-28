@@ -18,7 +18,9 @@ Update this file after every meaningful implementation change.
   - New 409 codes: `ID_NOT_VERIFIED`, `CHECK_IN_TOO_EARLY`, `ROOM_CLEANING`, `ROOM_OCCUPIED`, `CHECK_OUT_DATE_REACHED`, `AMOUNTS_CHANGED`, `BALANCE_OWED`
   - Only succeeded refunds lower what a guest has paid, in every balance the staff and the guest see. A refund that waits at the desk does not count until it is recorded
   - Checks: backend 1477 of 1477 in the full run, then 3 tests added, passing; browser 442 in the specs with mocked calls, one of them after its menu order was corrected. Each part was audited; no Critical or High. Two Mediums in money code were fixed, each with a test: a refund that Stripe brings back while the desk repeats it could be paid twice, and the same cash could be recorded twice after a lost answer when the dialog was closed in between
-  - The running app was tried with real pages and bookings on a throwaway database, with made-up Stripe keys: arrival, transfer, board, desk payments, early check-out with money to return, a debt that blocks the email until it is paid, undo and cancel, refunds to record, other branches (404), and requests sent at the same time. Not tried: real Stripe (a card refund of an early check-out), Firefox, Safari and screen readers
+  - The running app was tried with real pages and bookings on a throwaway database, with made-up Stripe keys: arrival, transfer, board, desk payments, early check-out with money to return, a debt that blocks the email until it is paid, undo and cancel, refunds to record, other branches (404), and requests sent at the same time. Not tried: Firefox, Safari and screen readers
+  - Real Stripe, test mode (2026-12-28): the card refund of an early check-out works. Tried: a full card payment, card and cash together, a refund that fails later and is recorded by hand, and eight check-outs at once with the events sent again. The amounts matched in the app and at Stripe, with one refund for each payment. Not tried: leaving after two or more nights, the Kyoto branch, and Stripe not answering during check-out
+  - After it, `/manage` also shows the refund that is on its way after an early check-out (frontend #56, merged 2026-12-28)
   - Known limit: the minutes a cleaning still takes are counted with the computer's clock, so a wrong clock shows wrong minutes. The status comes from the server
 
 - Spec 08, changes after Phase 2a (2026-12-28), from `docs/specs/08-after-2a.md`, with the owner's nine decisions. All five parts are merged:
@@ -284,6 +286,8 @@ Update this file after every meaningful implementation change.
   - New guest email texts to read before release: `email.bookingCancelled.refundCard`, `email.bookingCancelled.refundDesk` and `email.checkOutRefund.*`
   - A surplus from an online payment that arrives after the debt was settled goes back to the card without an email to the guest
   - Waiting refunds of a bank transfer are counted as money to return, but the desk cannot record them until 2c
+  - The guest is not told when a card refund fails: the only email says they need to do nothing. Only staff get a notice. Suggested: 2c
+  - `/manage` shows no refund line for a No Show, although a No Show is refunded in full now. An older test asks for this on purpose
 - Phase 2a (Spec 06, 2026-12-26):
   - Assumed in the spec, not asked: desk pages refresh every 60 seconds and on focus; lists have 20 rows, 100 at most
   - Settled by Spec 08 (merged 2026-12-28): another person signing in, results after Back, the covered reservation number at 375 pixels, counting emoji, notices without a booking (a Stripe link for Super Admins; a failed staff email still opens nothing), and the overdue job while Stripe is silent
