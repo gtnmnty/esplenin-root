@@ -38,6 +38,7 @@ A review of v4.0 found contradictions and missing constraints. Nothing has been 
 - `V2`: `employees.first_failed_login_at`.
 - `V3` (Spec 08, 2026-12-28): the refund trigger lets a failed card refund be returned by cash or bank transfer.
 - `V4` (Spec 08, 2026-12-28): a 6 digit code opens the booking history. `guest_tokens.history_link_id`, purpose `HISTORY_CODE`, several live history links per address.
+- `V5` (Spec 07, approved 2026-12-28): `no_double_assignment` no longer counts a booking whose guest has checked out.
 
 **What changed (compared with v3.1)**
 
@@ -809,7 +810,7 @@ Constraints and indexes:
 - `CHECK (payment_option <> 'PAY_AFTER_CHECKOUT' OR required_payment_minor = 0)`.
 - Rows are never deleted. A `BEFORE DELETE` trigger rejects it; reservations end as `CANCELLED` or `NO_SHOW` (see the delete protection under `payments`).
 
-Only `PENDING` and `APPROVED` reservations count in the exclusion constraint, so a `CANCELLED` or `NO_SHOW` reservation frees its room for those dates automatically. A `PENDING` reservation never has a room, so in practice only `APPROVED` rows are compared.
+Only `PENDING` and `APPROVED` reservations count in the exclusion constraint, so a `CANCELLED` or `NO_SHOW` reservation frees its room for those dates automatically. A `PENDING` reservation never has a room, so in practice only `APPROVED` rows are compared. A checked-out booking stays `APPROVED` but no longer counts (`V5`), so a guest can be moved into a room whose earlier guest has left.
 
 ```sql
 ALTER TABLE reservations ADD CONSTRAINT no_double_assignment
@@ -817,7 +818,7 @@ EXCLUDE USING gist (
   room_id WITH =,
   daterange(check_in_date, check_out_date, '[)') WITH &&
 )
-WHERE (room_id IS NOT NULL AND status IN ('PENDING', 'APPROVED'));
+WHERE (room_id IS NOT NULL AND status IN ('PENDING', 'APPROVED') AND checked_out_at IS NULL);
 ```
 
 The three accepted legal versions must be of the right type (a privacy policy id cannot be stored as the terms). A trigger checks this on `reservations` and on `checkout_intents`:
@@ -2128,5 +2129,5 @@ Each enum is a Java `enum` stored as `varchar` with a `CHECK`, using the upper-c
 - `UNPAID`, `PARTIALLY_PAID`, `PAID`, `PARTIALLY_REFUNDED`, `REFUNDED`. Derived from `payments`, ignoring `DISPUTED` and `CHARGED_BACK` rows.
 
 **Audit action constants** (`audit_logs.action`, plain strings)
-- `EMPLOYEE_INVITED`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ROOM_RELEASED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `REFUND_RECORDED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `ORPHAN_PAYMENT_REFUNDED`.
+- `EMPLOYEE_INVITED`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ROOM_RELEASED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `CHECK_IN_UNDONE`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `REFUND_RECORDED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `ORPHAN_PAYMENT_REFUNDED`.
 - `RESERVATION_MARKED_NO_SHOW` stores `auto: true` (job) or `auto: false` (employee) in `after_data`. `ROOM_CLEANING_STARTED` is written by `SYSTEM` at check-out.
