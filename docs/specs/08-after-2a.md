@@ -1,6 +1,6 @@
 # Spec 08 — Changes after Phase 2a
 
-Status: In Progress
+Status: Implemented
 Date: 2026-12-27
 Decided by: owner, 2026-12-27, after the real Stripe run of Phase 2a
 
@@ -9,7 +9,7 @@ Number 07 is kept for Phase 2b Stay.
 ## Decisions
 
 1. **A refund the card cannot take is returned by cash or bank transfer, and staff record it.** Brought forward from 2c (Spec 06, "Decided for 2c"). Reason: with real Stripe, a refund that Stripe reported as failed was refused at every repeat.
-2. **Opening the booking history needs a 6 digit code, sent by email. Asking for a link ends nothing.** Older links and sessions of the address end when a newer link is opened with its code. Reason: until now anyone who knew an address could end its link. A code alone would not stop that, because the request ended the link. Replaces that part of Spec 05.
+2. **Opening the booking history needs a 6 digit code, sent by email. Asking for a link ends nothing.** Every other link and session of the address ends when a link is opened with its code. Reason: until now anyone who knew an address could end its link. A code alone would not stop that, because the request ended the link. Replaces that part of Spec 05.
 3. **A payment without a booking:** the guest is told on the page and by email that the booking no longer exists and that the money is on its way back. Staff are told too.
 4. **Rooms of a theme that is switched off are hidden and cannot be booked, at once.** Bookings that exist stay valid.
 5. **Stripe outages:** a circuit breaker, and a limit on calls at the same time.
@@ -51,7 +51,7 @@ Number 07 is kept for Phase 2b Stay.
 - AC-2: A failed card refund can be recorded as returned by cash or bank transfer: Receptionist or higher, own branch, Super Admin any branch. A transfer needs a reference (1 to 100 characters), cash takes none.
 - AC-3: Each failed refund is settled once, by a repeat or by a record. Two requests at the same moment save one row, and the other gets 409. The refunds of a payment never exceed it.
 - AC-4: A refund that has not failed, a goodwill refund, and one whose payment is disputed or charged back get 409. A failed refund without a Stripe id is looked up at Stripe first. One that is on its way or done there is saved as such, and the request gets 409. One that failed there is saved as failed, and the record goes on. A late event never brings back a failed refund when the refunds of the payment would then exceed it.
-- AC-33: Before a record the server asks Stripe what it has returned of that payment, whoever started it. 409 `PAYMENT_DISPUTED` when the payment is disputed there, 409 `ALREADY_REFUNDED` when Stripe has returned more than the app knows. When Stripe does not answer, nothing is recorded (503).
+- AC-33: Before a record or a repeat the server asks Stripe what it has returned of that payment, whoever started it. 409 `PAYMENT_DISPUTED` when the payment is disputed there. When Stripe has returned more than the app knows: 409 `PARTLY_REFUNDED` if that is less than the failed refund, else 409 `ALREADY_REFUNDED`. When Stripe does not answer, nothing is saved (503). "Refund again" stays offered for a disputed payment, because it works once the hotel has won the dispute.
 - AC-5: `REFUND_RECORDED` is audited with the employee, the method and the amount, never the reference. The booking's payment status counts the recorded refund like any other.
 - AC-6: Migration `V3` relaxes `check_refund` for this case only: the payment is a succeeded card payment with a failed card refund, and the new row is cash or bank transfer. Every other mismatch is still refused by the database.
 
@@ -71,7 +71,7 @@ Number 07 is kept for Phase 2b Stay.
 ### Lost payment and outages (backend)
 
 - AC-14: A payment without a booking is refunded as before. When its checkout intent still exists, the guest gets one email in their language, and the branch's staff and the Super Admins get the notice once.
-- AC-15: The cleanup never deletes an unfinished intent whose payment can still succeed: it closes the payment at Stripe first. One that has already succeeded is handled as its event would be. When Stripe does not answer, the intent waits for the next run. A payment whose money was already returned is never booked. A payment Stripe does not know counts as closed, and after 7 days (a setting) the intent is deleted in any case, so guest data does not stay for ever.
+- AC-15: The cleanup never deletes an unfinished intent whose payment can still succeed: it closes the payment at Stripe first. One that has already succeeded is handled as its event would be. When Stripe does not answer, the intent waits for the next run. A payment of which money was already returned, or that is disputed, is never booked. If a part was returned, the rest is refunded, and guest and staff are told that amount. If all of it was returned, nothing more happens. A disputed one cannot be refunded, so the log has an error for a person to check. An event older than one minute, and every payment the cleanup finds, is checked at Stripe for this first. A payment Stripe does not know counts as closed, and after 7 days (a setting) the intent is deleted in any case, so guest data does not stay for ever.
 - AC-16: The status is `PAYMENT_REFUNDED` once the refund of such a payment was accepted.
 - AC-17: After repeated failures of Stripe (outage, timeout, rate limit) calls fail at once for a while, then a few are tried. A refused card, refund or request never counts as a failure. Callers get today's 503.
 - AC-18: At most a set number of Stripe calls run at once. A call over the limit fails at once with the same 503.
@@ -88,7 +88,7 @@ Number 07 is kept for Phase 2b Stay.
 - AC-23: The result of an action, good or bad, shows at once in a pop-up message that stays through a change of branch or section, names the booking, is announced once, and can be closed.
 - AC-24: No cell covers another at 320, 375, 768 and 1440 pixels, in every table with an action column.
 - AC-25: A notice with a `targetUrl` is a link. One within the app opens the booking and can be opened in a new tab. Only `?booking=` of the app and `https://dashboard.stripe.com/` are followed.
-- AC-26: A failed refund shows "Refund again" or "Record refund" as the API says, never one that cannot work. The dialog asks for cash or bank transfer, and the reference of a transfer, and says that the money must have been returned first.
+- AC-26: A failed refund shows "Refund again" or "Record refund" as the API says, never one the app knows cannot work. A dispute or a refund made at Stripe is learned only when the button is pressed, and the refusal then says so. The dialog asks for cash or bank transfer, and the reference of a transfer, and says that the money must have been returned first.
 - AC-27: Forms count characters as AC-20 does. zod's `max` already does; the desk dialogs and the search text did not.
 - AC-28: The Cancel dialog shows the amount held now, also when the guest pays while it is open.
 
@@ -104,10 +104,17 @@ Number 07 is kept for Phase 2b Stay.
 
 - A new code entered on `/manage`, or in another tab, ends the earlier session. Back to the list then asks for one more code.
 - The payment page and the pages after it cannot ask for a new code, because the 30 day link is not kept in the browser's storage. The guest opens the link in the email again.
+- A payment refunded at Stripe by hand less than a minute after it was made can still be booked, because Stripe is not asked about such a fresh event.
+- A payment that someone partly refunded in the Stripe Dashboard cannot be settled in the app: a Super Admin returns the rest there, and the app keeps showing its own refund as failed.
+- A card disputed before its payment event is handled is not booked. The page after payment stays on "Confirming", and only the log tells of it, until the dispute events of Phase 3.
+- While Stripe is silent and the breaker has not opened yet, a payment start can take longer than the 30 seconds the page waits.
+- A tab that showed the desk and then went Back to a guest page loads that page again when another employee signs in.
+- Whoever holds a history link can have 3 codes sent to its address every 15 minutes, until the link ends.
 
 ## Out of scope
 
 - An email to the guest about a refund returned by hand, undoing a record made by mistake, and a notice when Stripe reports a refund that was also returned by hand (2c).
+- A notice about a disputed payment without a booking (Phase 3, with the dispute events).
 - A status "on its way" for transfers: staff record the refund once it is done.
 - The room block screen (decision 9) and theme management (Scope 58).
 
@@ -123,22 +130,6 @@ Backend first, each in its own branch from `main`:
 
 Parts 3 and 5 are released together: the old page cannot open the new history.
 
-## Schema text for the merge
+## Schema
 
-`hotel_schema_v4.1.md` describes what is merged, so these texts, approved with the decisions, go in with the backend parts.
-
-With part 1 (`V3`):
-
-- Section 24, intro, add: "A card refund that failed can also be returned by cash or bank transfer and recorded as such." `external_reference`: the reference of the payment or refund. `idempotency_key`: on a refund made by "Refund again" or recorded by hand, the id of the failed refund it settles, so each failed refund is settled once.
-- "Refund check" and its SQL: the first condition as in `V3`.
-- Section 7, item 7: a failed refund is sent again only while Stripe itself failed none, or it is returned by cash or bank transfer and recorded. It is settled once, and the failed row stays. A later Stripe report brings a failed refund back only while the refunds of the payment do not exceed it. Otherwise it is logged for a person to check.
-- Audit actions: `REFUND_RECORDED` after `REFUND_ISSUED`.
-
-With part 3 (`V4`), table 36 `guest_tokens`:
-
-- Purpose `HISTORY_CODE`: 6 digit code that opens a history link. Single use, 10 minutes, hash as for `EMAIL_CODE` but of the code plus `history_link_id`.
-- `history_link_id` uuid, FK to `guest_tokens` (the `HISTORY` row), `ON DELETE CASCADE`. Set for `HISTORY_CODE` only, which has no `email`: its address is that of its link. It joins the check that each token has exactly one target.
-- `attempts` and `consumed_at` are used by `HISTORY_CODE` too. `revoked_at` is also set on a link after 15 wrong guesses over its codes, and on every other link and session of the address when a link is opened with its code.
-- Indexes: `(email) WHERE email IS NOT NULL AND revoked_at IS NULL` replaces the one live link per address. New: `UNIQUE (history_link_id) WHERE purpose = 'HISTORY_CODE' AND consumed_at IS NULL AND revoked_at IS NULL`, and `(history_link_id, created_at) WHERE history_link_id IS NOT NULL`.
-- Section 6: a `HISTORY_CODE` row is deleted only with its link, never by its own expiry, or the count of wrong guesses starts again.
-- Section 7, guest access rule 1: a `HISTORY` link lasts 30 days, and asking for one ends nothing. A `HISTORY_CODE` is emailed when the guest asks for it. A `HISTORY_SESSION` lasts 30 minutes, starts with the right code, and ends every other history link and session of the address.
+The approved texts for `V3` and `V4` are in `hotel_schema_v4.1.md` (2026-12-28), listed there under "Changes after v4.1, as migrations".

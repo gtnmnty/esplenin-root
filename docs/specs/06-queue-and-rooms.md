@@ -161,6 +161,8 @@ The numbers follow the order in which the criteria were agreed, so AC-38 to AC-4
 
 ## Decided for 2c
 
+Built earlier, with Spec 08 (2026-12-28), which also limits "Refund again" to refunds that Stripe itself has not failed. An email to the guest and undoing a wrong record stay in 2c.
+
 Recording a failed card refund as returned another way (owner, 2026-12-26). It is not part of 2a.
 
 - Staff return the money outside the system, by cash or bank transfer, then record it on the failed refund: the method, plus a reference for a transfer. The amount is filled in and fixed. No bank details are typed in.
