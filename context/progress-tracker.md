@@ -286,8 +286,8 @@ Update this file after every meaningful implementation change.
   - New guest email texts to read before release: `email.bookingCancelled.refundCard`, `email.bookingCancelled.refundDesk` and `email.checkOutRefund.*`
   - A surplus from an online payment that arrives after the debt was settled goes back to the card without an email to the guest
   - Waiting refunds of a bank transfer are counted as money to return, but the desk cannot record them until 2c
-  - The guest is not told when a card refund fails: the only email says they need to do nothing. Only staff get a notice. Suggested: 2c
-  - `/manage` shows no refund line for a No Show, although a No Show is refunded in full now. An older test asks for this on purpose
+  - Decided by the owner and built (2026-12-28), merged (backend #80, frontend #58): the guest gets an email (`REFUND_FAILED`) when a card refund fails, once for each failed refund, also for a payment without a booking. None when Stripe refuses because the money was already returned. `/manage` shows the refund line for a No Show too, and says when a card refund could not be made, until staff send it again or record it as returned. New texts to read before release: `email.refundFailed.*`, and `manage.refunding` and `manage.refundFailed` in the page texts
+  - When the money of a refund was returned directly at Stripe, Stripe refuses the app's refund. `/manage` then keeps saying that it is being refunded, because the app never records such a return
 - Phase 2a (Spec 06, 2026-12-26):
   - Assumed in the spec, not asked: desk pages refresh every 60 seconds and on focus; lists have 20 rows, 100 at most
   - Settled by Spec 08 (merged 2026-12-28): another person signing in, results after Back, the covered reservation number at 375 pixels, counting emoji, notices without a booking (a Stripe link for Super Admins; a failed staff email still opens nothing), and the overdue job while Stripe is silent
