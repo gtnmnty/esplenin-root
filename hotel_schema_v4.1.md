@@ -34,6 +34,11 @@ A review of v4.0 found contradictions and missing constraints. Nothing has been 
 - Email dedupe keys include a date, so a rescheduled booking still gets its reminder. Emails that never send are deleted after 90 days.
 - The availability query ignores branches that are not `ACTIVE`.
 
+**Changes after v4.1, as migrations**
+- `V2`: `employees.first_failed_login_at`.
+- `V3` (Spec 08, 2026-12-28): the refund trigger lets a failed card refund be returned by cash or bank transfer.
+- `V4` (Spec 08, 2026-12-28): a 6 digit code opens the booking history. `guest_tokens.history_link_id`, purpose `HISTORY_CODE`, several live history links per address.
+
 **What changed (compared with v3.1)**
 
 This version follows the project documentation v0.3. Nothing has been created in Neon yet, so these are changes to the design, not migrations.
@@ -924,7 +929,7 @@ Constraints and indexes:
 
 #### 24. payments
 
-Every payment and refund as its own row. Nothing is edited after it succeeds. The reservation's payment status is calculated from these rows. Cash, bank transfers and `CARD_EXTERNAL` payments are only records of money taken by staff: the system never sees card data for them, there is no Stripe record, no chargeback tracking, and their refunds are recorded by staff once the money is returned.
+Every payment and refund as its own row. Nothing is edited after it succeeds. The reservation's payment status is calculated from these rows. Cash, bank transfers and `CARD_EXTERNAL` payments are only records of money taken by staff: the system never sees card data for them, there is no Stripe record, no chargeback tracking, and their refunds are recorded by staff once the money is returned. A card refund that failed can also be returned by cash or bank transfer and recorded as such.
 
 | Column | Type | Req | Purpose and rules |
 | --- | --- | --- | --- |
@@ -939,7 +944,7 @@ Every payment and refund as its own row. Nothing is edited after it succeeds. Th
 | `refunded_payment_id` | uuid | No | Self FK. For a refund, the payment it reverses. |
 | `provider_payment_intent_id` | varchar(255) | No | Stripe `pi_...`. |
 | `provider_refund_id` | varchar(255) | No | Stripe `re_...`. |
-| `external_reference` | varchar(100) | No | Reference number: the bank's transaction reference for a transfer, or the approval number printed by the external card terminal. Required for a successful `BANK_TRANSFER` or `CARD_EXTERNAL` payment. Never a card number. |
+| `external_reference` | varchar(100) | No | Reference number of the payment or refund: the bank's transaction reference for a transfer, or the approval number printed by the external card terminal. Required for a successful `BANK_TRANSFER` or `CARD_EXTERNAL` payment. Never a card number. |
 | `proof_public_id` | varchar(255) | No | Cloudinary public id of the receipt photo. Receipts are private files (authenticated delivery), so the raw URL does not open; the backend builds a short-lived signed link when staff open one. Required for a successful `BANK_TRANSFER`. |
 | `failure_code` | varchar(60) | No | Stripe's error code. |
 | `recorded_by_id` | uuid | No | FK to `employees`. The employee who recorded cash or a transfer. |
@@ -947,7 +952,7 @@ Every payment and refund as its own row. Nothing is edited after it succeeds. Th
 | `approval_request_id` | uuid | No | FK to `approval_requests`. Set on a goodwill refund created from an approved request. |
 | `refund_reason` | varchar(30) | No | `RefundReason`. Why money was returned. Required on every refund row, null on payments. |
 | `reason` | varchar(255) | No | Optional free-text note about this payment or refund. |
-| `idempotency_key` | uuid | No | Prevents a retried request acting twice. |
+| `idempotency_key` | uuid | No | Prevents a retried request acting twice. On a refund made by "Refund again" or recorded by hand, the id of the failed refund it settles, so each failed refund is settled once. |
 | `paid_at` | timestamptz | No | When the money was actually received or returned. Null while pending. |
 | `version`, `created_at`, `updated_at` | bigint, timestamptz, timestamptz | Yes | `version` counts saves so two people editing at once cannot overwrite each other; `created_at` and `updated_at` are the first-save and last-save times. |
 
@@ -1047,7 +1052,7 @@ CREATE TRIGGER folio_charges_void_only BEFORE UPDATE ON folio_charges
   FOR EACH ROW EXECUTE FUNCTION void_columns_only();
 ```
 
-**Refund check.** Before a refund row is saved, lock the payment it reverses (so two simultaneous refunds are serialized) and check it:
+**Refund check.** Before a refund row is saved, lock the payment it reverses (so two simultaneous refunds are serialized) and check it. Its provider and method must equal the payment's, with one exception: a Stripe payment with a failed refund may be returned by cash or bank transfer (`V3`).
 
 ```sql
 CREATE FUNCTION check_refund() RETURNS trigger AS $$
@@ -1057,9 +1062,11 @@ DECLARE
 BEGIN
   IF NEW.kind <> 'REFUND' THEN RETURN NEW; END IF;
   SELECT * INTO orig FROM payments WHERE id = NEW.refunded_payment_id FOR UPDATE;
-  IF orig.kind <> 'PAYMENT' OR orig.status <> 'SUCCEEDED'
-     OR orig.currency <> NEW.currency OR orig.provider <> NEW.provider
-     OR orig.method <> NEW.method THEN
+  IF orig.kind <> 'PAYMENT' OR orig.status <> 'SUCCEEDED' OR orig.currency <> NEW.currency
+     OR ((orig.provider <> NEW.provider OR orig.method <> NEW.method)
+         AND NOT (orig.provider = 'STRIPE' AND NEW.provider = 'MANUAL' AND NEW.method IN ('CASH','BANK_TRANSFER')
+                  AND EXISTS (SELECT 1 FROM payments
+                               WHERE refunded_payment_id = orig.id AND provider = 'STRIPE' AND status = 'FAILED'))) THEN
     RAISE EXCEPTION 'a refund must reverse a succeeded payment of the same currency, provider and method';
   END IF;
   SELECT COALESCE(sum(amount_minor), 0) INTO already FROM payments
@@ -1466,27 +1473,30 @@ Secret links and codes for guests, who have no account. Only a hash of the secre
 | --- | --- | --- | --- |
 | `id` | uuid | Yes | Primary key. |
 | `purpose` | varchar(25) | Yes | `GuestTokenPurpose`. A token for one purpose never works for another. |
-| `token_hash` | char(64) | Yes | SHA-256 of the raw secret. For `EMAIL_CODE` the hash is an HMAC-SHA256, with a server-side secret key, of the code plus the intent id, so equal codes in different intents give different hashes and a leaked row cannot be reversed by trying all 1,000,000 codes. The raw secret appears only in the emailed link (or is typed in, for a code). |
+| `token_hash` | char(64) | Yes | SHA-256 of the raw secret. For `EMAIL_CODE` the hash is an HMAC-SHA256, with a server-side secret key, of the code plus the intent id, so equal codes in different intents give different hashes and a leaked row cannot be reversed by trying all 1,000,000 codes. For `HISTORY_CODE` it is the same, with `history_link_id` in place of the intent id. The raw secret appears only in the emailed link (or is typed in, for a code). |
 | `reservation_id` | uuid | No | FK to `reservations`. Set for `MANAGE`. |
 | `email` | varchar(254) | No | Lower-case. Set for `HISTORY` and `HISTORY_SESSION`: the address whose reservations the token opens. |
 | `checkout_intent_id` | uuid | No | FK to `checkout_intents`, `ON DELETE CASCADE`. Set for `EMAIL_CODE`. |
 | `data_request_id` | uuid | No | FK to `data_requests`. Set for `PRIVACY_VERIFICATION`. |
-| `expires_at` | timestamptz | Yes | When the token stops working: `MANAGE` until 30 days after check-out (end of the check-out date in the branch timezone, recalculated while a stay changes), `HISTORY` 30 days after it is sent, `HISTORY_SESSION` a short session (for example 30 minutes), `PRIVACY_VERIFICATION` per the data request rules, `EMAIL_CODE` 10 minutes. |
-| `consumed_at` | timestamptz | No | Set when a single-use token is used (`EMAIL_CODE`, `PRIVACY_VERIFICATION`). `MANAGE`, `HISTORY` and `HISTORY_SESSION` can be used many times until they expire. |
-| `revoked_at` | timestamptz | No | Set when a newer token replaces it, or when an `EMAIL_CODE` reaches 5 wrong guesses. A revoked token is dead. |
-| `attempts` | smallint | Yes | Wrong guesses so far. Default 0. Used by `EMAIL_CODE` only. `CHECK (attempts BETWEEN 0 AND 5)`. On the 5th wrong guess the code is revoked. |
+| `history_link_id` | uuid | No | FK to `guest_tokens` (the `HISTORY` row), `ON DELETE CASCADE`. Set for `HISTORY_CODE`, which has no `email`: its address is that of its link. |
+| `expires_at` | timestamptz | Yes | When the token stops working: `MANAGE` until 30 days after check-out (end of the check-out date in the branch timezone, recalculated while a stay changes), `HISTORY` 30 days after it is sent, `HISTORY_SESSION` a short session (for example 30 minutes), `PRIVACY_VERIFICATION` per the data request rules, `EMAIL_CODE` and `HISTORY_CODE` 10 minutes. |
+| `consumed_at` | timestamptz | No | Set when a single-use token is used (`EMAIL_CODE`, `HISTORY_CODE`, `PRIVACY_VERIFICATION`). `MANAGE`, `HISTORY` and `HISTORY_SESSION` can be used many times until they expire. |
+| `revoked_at` | timestamptz | No | Set when a newer token replaces it, or when a code reaches 5 wrong guesses. Also set on a `HISTORY` link after 15 wrong guesses over its codes, and on every other link and session of the address when a link is opened with its code. A revoked token is dead. |
+| `attempts` | smallint | Yes | Wrong guesses so far. Default 0. Used by `EMAIL_CODE` and `HISTORY_CODE` only. `CHECK (attempts BETWEEN 0 AND 5)`. On the 5th wrong guess the code is revoked. |
 | `created_at` | timestamptz | Yes | When the row was created. Also used for resend cooldowns. |
 
 Constraints and indexes:
 - `UNIQUE (token_hash)`.
-- `CHECK (purpose IN ('MANAGE','HISTORY','HISTORY_SESSION','PRIVACY_VERIFICATION','EMAIL_CODE'))`.
-- `CHECK (CASE purpose WHEN 'MANAGE' THEN reservation_id IS NOT NULL WHEN 'HISTORY' THEN email IS NOT NULL WHEN 'HISTORY_SESSION' THEN email IS NOT NULL WHEN 'PRIVACY_VERIFICATION' THEN data_request_id IS NOT NULL WHEN 'EMAIL_CODE' THEN checkout_intent_id IS NOT NULL END)`: each purpose has the target it needs.
+- `CHECK (purpose IN ('MANAGE','HISTORY','HISTORY_SESSION','PRIVACY_VERIFICATION','EMAIL_CODE','HISTORY_CODE'))`.
+- `CHECK (CASE purpose WHEN 'MANAGE' THEN reservation_id IS NOT NULL WHEN 'HISTORY' THEN email IS NOT NULL WHEN 'HISTORY_SESSION' THEN email IS NOT NULL WHEN 'PRIVACY_VERIFICATION' THEN data_request_id IS NOT NULL WHEN 'EMAIL_CODE' THEN checkout_intent_id IS NOT NULL WHEN 'HISTORY_CODE' THEN history_link_id IS NOT NULL END)`: each purpose has the target it needs.
 - `CHECK (email IS NULL OR email = lower(email))`.
 - `CHECK (consumed_at IS NULL OR revoked_at IS NULL)`.
-- `CHECK (consumed_at IS NULL OR purpose IN ('EMAIL_CODE','PRIVACY_VERIFICATION'))`: only these two are single-use.
-- `CHECK (attempts = 0 OR purpose = 'EMAIL_CODE')`.
-- `CHECK (num_nonnulls(reservation_id, email, checkout_intent_id, data_request_id) = 1)`: each token has exactly one target.
-- `UNIQUE (email) WHERE purpose = 'HISTORY' AND revoked_at IS NULL`: a new history link revokes the old one.
+- `CHECK (consumed_at IS NULL OR purpose IN ('EMAIL_CODE','PRIVACY_VERIFICATION','HISTORY_CODE'))`: only these three are single-use.
+- `CHECK (attempts = 0 OR purpose IN ('EMAIL_CODE','HISTORY_CODE'))`.
+- `CHECK (num_nonnulls(reservation_id, email, checkout_intent_id, data_request_id, history_link_id) = 1)`: each token has exactly one target.
+- `INDEX (email) WHERE email IS NOT NULL AND revoked_at IS NULL`. An address can have several live history links.
+- `UNIQUE (history_link_id) WHERE purpose = 'HISTORY_CODE' AND consumed_at IS NULL AND revoked_at IS NULL`: one live code per link. A new code revokes the old one.
+- `INDEX (history_link_id, created_at) WHERE history_link_id IS NOT NULL`: the code limit, the wrong guesses of a link, and the cascade.
 - `UNIQUE (checkout_intent_id) WHERE purpose = 'EMAIL_CODE' AND consumed_at IS NULL AND revoked_at IS NULL`: one live code per intent. A new code revokes the old one.
 - Email code limits, both kept in the database so checkout never depends on Redis: at most 3 codes may be requested for one intent in any 15 minutes (count `EMAIL_CODE` rows of the intent by `created_at`), and a code allows at most 5 wrong guesses. Check a guess with one guarded statement so two simultaneous guesses cannot pass the limit:
 
@@ -1626,7 +1636,7 @@ WHERE r.building_id = :buildingId;
 | --- | --- | --- |
 | `refresh_tokens` | 30 days after expiry | Delete. |
 | `verification_tokens` | 7 days after expiry | Delete. |
-| `guest_tokens` | 7 days after expiry | Delete. |
+| `guest_tokens` | 7 days after expiry | Delete. A `HISTORY_CODE` row is deleted only with its link, never by its own expiry, or the count of wrong guesses would start again. |
 | `checkout_intents` | 1 hour after completion, or 24 hours after creation if never completed | Delete. They hold guest personal data. |
 | `room_type_inventory` | 30 days after `stay_date` | Delete. |
 | `notifications` | 90 days | Delete. |
@@ -1650,7 +1660,7 @@ WHERE r.building_id = :buildingId;
 Rules the tables above rely on. Where a rule says "automatic", no employee approves it.
 
 **Guest access without accounts**
-1. Guests have no account. Access is through random secrets stored only as hashes in `guest_tokens` (table 36): a `MANAGE` link per reservation (emailed), a `HISTORY` link (emailed, 30 days, a new one revokes the old), a `HISTORY_SESSION` (a short session created when a guest opens a booking from the history page), a `PRIVACY_VERIFICATION` link for data requests, and an `EMAIL_CODE` for pay after checkout.
+1. Guests have no account. Access is through random secrets stored only as hashes in `guest_tokens` (table 36): a `MANAGE` link per reservation (emailed), a `HISTORY` link (emailed, 30 days, asking for one ends nothing), a `HISTORY_CODE` (6 digits, emailed when the guest asks for it on the page of the link), a `HISTORY_SESSION` (30 minutes, starts with the right code and ends every other history link and session of the address), a `PRIVACY_VERIFICATION` link for data requests, and an `EMAIL_CODE` for pay after checkout.
 2. With a valid `MANAGE` token (or a `HISTORY_SESSION` for that email) a guest can view the booking, cancel it before check-in, pay the balance, download the invoice or receipt, and leave a review after check-out. Guests cannot change dates or guest counts. Rate limit these endpoints.
 3. A `MANAGE` token works until 30 days after check-out: `expires_at` is the end of `check_out_date` plus 30 days in the branch timezone. When staff change `check_out_date`, update `expires_at` of the live `MANAGE` tokens in the same transaction.
 4. More than one live `MANAGE` token may exist for a reservation. A resent confirmation email issues a new one. Tokens are never stored in raw form, so a resend always creates a new token.
@@ -1661,7 +1671,7 @@ Rules the tables above rely on. Where a rule says "automatic", no employee appro
 1. Every reservation starts as `PENDING`, whatever the payment option and whether it is paid in full, partly or not at all. There is no hold timer, no payment countdown and no expiry status.
 2. Booking limits are checked by the service before anything is saved: the check-in date is at most `max_advance_booking_days` from today (branch timezone, default 5), the stay is at most `max_stay_nights` (default 14), and the email has no open `outstanding_balances` row.
 3. **Card payment (full or down payment).** The booking page first saves the details in a `checkout_intents` row (with the quoted price in `quote`), then creates the Stripe PaymentIntent with only the intent id in its metadata. Until payment succeeds nothing is a reservation. When Stripe reports success, one transaction loads the intent, claims inventory, creates the reservation, `reservation_nights`, `reservation_tax_lines` and the `payments` row, issues a `MANAGE` token, marks the intent `COMPLETED` and queues the emails. Repeated webhooks are ignored through `processed_webhook_events` and the unique `provider_payment_intent_id`.
-4. **Intent missing.** If the success webhook arrives and the intent is gone, the payment is refunded through Stripe automatically. No reservation or payment row is created. Write an audit entry (`entity_type = 'CHECKOUT_INTENT'`, `entity_id` = the intent id from the metadata, action `ORPHAN_PAYMENT_REFUNDED`, with the Stripe id in `after_data`) and notify staff (`PAYMENT_ORPHAN_REFUNDED`).
+4. **Intent missing.** If the success webhook arrives and the intent is gone, the payment is refunded through Stripe automatically. No reservation or payment row is created. Write an audit entry (`entity_type = 'CHECKOUT_INTENT'`, `entity_id` = the intent id from the metadata, action `ORPHAN_PAYMENT_REFUNDED`, with the Stripe id in `after_data`), notify staff (`PAYMENT_ORPHAN_REFUNDED`) and, while the intent still holds the address, email the guest.
 5. **Pay after checkout.** The branch must allow it, the email must have no open outstanding balance, and the email must have fewer than 2 active unpaid reservations (`PENDING` or `APPROVED` with net paid 0). The service saves a `checkout_intents` row with `payment_option = 'PAY_AFTER_CHECKOUT'` and emails a 6-digit code (`guest_tokens`, purpose `EMAIL_CODE`, valid 10 minutes, at most 5 wrong guesses per code, at most 3 codes requested per intent in 15 minutes, a new code revokes the old one). Entering the correct code creates the reservation immediately, with no payment, and consumes the code.
 6. A walk-in or phone booking entered by staff needs no code and is not capped. It is created immediately, and any payment is recorded afterwards.
 7. Inventory is claimed at creation with a guarded update, one row per night, locked in date order:
@@ -1689,7 +1699,7 @@ WHERE room_type_id = :roomTypeId AND stay_date = :night AND booked_rooms < total
 4. A refund of a Stripe payment is created as `PENDING` and sent to Stripe; the webhook sets it `SUCCEEDED`. A refund of a cash, bank transfer or `CARD_EXTERNAL` payment stays `PENDING` until staff return the money and record it, then becomes `SUCCEEDED`. Notify the branch (`REFUND_TO_RECORD`).
 5. A refund can never exceed the payment it reverses. Refunds of one payment are serialized: the original payment row is locked (`FOR UPDATE`) before a refund row is created, and the `check_refund` trigger refuses a total above the original amount. Pending refunds count.
 6. A goodwill refund (outside these rules) is not automatic. See "Approvals".
-7. **Failed Stripe refund.** When Stripe reports that a refund failed (`refund.failed`, or `refund.updated` with status failed), set the refund row to `FAILED` and notify the branch (`REFUND_FAILED`). The money has not been returned, so staff return it by another method and record it, or a new refund is created.
+7. **Failed Stripe refund.** When Stripe reports that a refund failed (`refund.failed`, or `refund.updated` with status failed), set the refund row to `FAILED` and notify the branch (`REFUND_FAILED`). The money has not been returned. It is sent again only while Stripe itself has failed no refund of that payment; otherwise staff return it by cash or bank transfer and record it. Each failed refund is settled once, and the failed row stays. A later Stripe report brings a failed refund back only if it was not settled and the refunds of the payment do not exceed it; otherwise it is logged for a person to check.
 
 **Changing a booking** (staff only, only while `PENDING` or `APPROVED`; once the guest has checked in, only the check-out date can change, for an extension or an early checkout)
 1. A Receptionist may change the dates of the same reservation at most twice before check-in (`date_change_count`; a reschedule and a modification both count). Further changes need a Supervisor or higher and a reason. The service enforces this. The audit entry records the reason, and `override: true` when the limit was passed.
@@ -2087,7 +2097,8 @@ Each enum is a Java `enum` stored as `varchar` with a `CHECK`, using the upper-c
 **GuestTokenPurpose** (`guest_tokens.purpose`)
 - `MANAGE`: manage-booking link for one reservation.
 - `HISTORY`: emailed history link.
-- `HISTORY_SESSION`: short session opened from the history page.
+- `HISTORY_CODE`: 6-digit code that opens a history link.
+- `HISTORY_SESSION`: short session opened with a history link and its code.
 - `PRIVACY_VERIFICATION`: confirms a data request.
 - `EMAIL_CODE`: 6-digit code for pay after checkout.
 
@@ -2117,5 +2128,5 @@ Each enum is a Java `enum` stored as `varchar` with a `CHECK`, using the upper-c
 - `UNPAID`, `PARTIALLY_PAID`, `PAID`, `PARTIALLY_REFUNDED`, `REFUNDED`. Derived from `payments`, ignoring `DISPUTED` and `CHARGED_BACK` rows.
 
 **Audit action constants** (`audit_logs.action`, plain strings)
-- `EMPLOYEE_INVITED`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ROOM_RELEASED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `ORPHAN_PAYMENT_REFUNDED`.
+- `EMPLOYEE_INVITED`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ROOM_RELEASED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `REFUND_RECORDED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `ORPHAN_PAYMENT_REFUNDED`.
 - `RESERVATION_MARKED_NO_SHOW` stores `auto: true` (job) or `auto: false` (employee) in `after_data`. `ROOM_CLEANING_STARTED` is written by `SYSTEM` at check-out.

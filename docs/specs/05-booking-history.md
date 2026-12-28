@@ -1,6 +1,6 @@
 # Spec 05 — Booking history (Phase 1e)
 
-Status: Implemented
+Status: Implemented. Changed by Spec 08 (2026-12-28): asking for a link ends nothing, and a link opens the history only with a 6 digit code sent by email. This replaces AC-4, the list with a link alone, and the assumption that a new link ends sessions
 Scope items: 13 (also the history parts of TC-006-03 and TC-012-04, and schema section 7 "Guest access without accounts" rule 2)
 Date: 2026-12-26
 
