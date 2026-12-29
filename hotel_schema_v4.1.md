@@ -39,6 +39,7 @@ A review of v4.0 found contradictions and missing constraints. Nothing has been 
 - `V3` (Spec 08, 2026-12-28): the refund trigger lets a failed card refund be returned by cash or bank transfer.
 - `V4` (Spec 08, 2026-12-28): a 6 digit code opens the booking history. `guest_tokens.history_link_id`, purpose `HISTORY_CODE`, several live history links per address.
 - `V5` (Spec 07, approved 2026-12-28): `no_double_assignment` no longer counts a booking whose guest has checked out.
+- `V6` (Spec 09, approved 2026-12-29): `folio_charges.tax_lines` and `folio_charges.idempotency_key`, and the notification type `REFUND_RETURNED_TWICE`.
 
 **What changed (compared with v3.1)**
 
@@ -930,7 +931,7 @@ Constraints and indexes:
 
 #### 24. payments
 
-Every payment and refund as its own row. Nothing is edited after it succeeds. The reservation's payment status is calculated from these rows. Cash, bank transfers and `CARD_EXTERNAL` payments are only records of money taken by staff: the system never sees card data for them, there is no Stripe record, no chargeback tracking, and their refunds are recorded by staff once the money is returned. A card refund that failed can also be returned by cash or bank transfer and recorded as such.
+Every payment and refund as its own row. Nothing is edited after it succeeds, except that a Supervisor or higher, but never the employee who recorded it, can correct a record made by mistake, with a reason (Spec 09): a desk payment, with any waiting refund of it, or a hand-recorded card refund becomes `CANCELED`, and a recorded refund of a desk payment goes back to `PENDING`. The reservation's payment status is calculated from these rows. Cash, bank transfers and `CARD_EXTERNAL` payments are only records of money taken by staff: the system never sees card data for them, there is no Stripe record, no chargeback tracking, and their refunds are recorded by staff once the money is returned. A card refund that failed can also be returned by cash or bank transfer and recorded as such.
 
 | Column | Type | Req | Purpose and rules |
 | --- | --- | --- | --- |
@@ -1141,7 +1142,9 @@ Extra charges during a stay. Never edited; a mistake is voided and a new charge 
 | `quantity` | int | Yes | Default 1. `CHECK (> 0)`. |
 | `unit_amount_minor` | bigint | Yes | Price of one item in the smallest currency unit. Zero or more. |
 | `amount_minor` | bigint | Yes | `quantity × unit_amount_minor`, enforced by a `CHECK`. |
-| `tax_minor` | bigint | Yes | Default 0. Tax from the branch's `tax_rules` that apply to extra charges. |
+| `tax_minor` | bigint | Yes | Default 0. Tax added on top of the price, from the branch's percentage `tax_rules` that apply to extra charges. The guest pays `amount_minor` + `tax_minor`. |
+| `tax_lines` | jsonb | Yes | Default `[]`. A copy of each tax when the charge was added, with the key names of `checkout_intents.quote`: `[{"code","name","rateBps","inclusive","taxMinor"}]`. `tax_minor` is the sum of the lines where `inclusive` is false. Inclusive tax is shown on the bill and the invoice, never added (`V6`). |
+| `idempotency_key` | uuid | No | Prevents a retried request adding the charge twice (`V6`). |
 | `created_by_id` | uuid | Yes | FK to `employees`. |
 | `voided_at` | timestamptz | No | When the charge was cancelled as a mistake. Null = charge stands. |
 | `voided_by_id` | uuid | No | FK to `employees`. |
@@ -1151,6 +1154,7 @@ Extra charges during a stay. Never edited; a mistake is voided and a new charge 
 Constraints and indexes:
 - `CHECK (amount_minor = quantity * unit_amount_minor)`.
 - `CHECK (unit_amount_minor >= 0 AND tax_minor >= 0)`.
+- `UNIQUE (idempotency_key) WHERE idempotency_key IS NOT NULL` (`V6`).
 - `CHECK (charge_type IN ('MINIBAR','FOOD_BEVERAGE','SERVICE','LATE_CHECKOUT','DAMAGE','OTHER'))`.
 - `CHECK ((voided_at IS NULL) = (voided_by_id IS NULL))` and `CHECK (voided_at IS NULL OR void_reason IS NOT NULL)`.
 - `INDEX (reservation_id)`.
@@ -1833,14 +1837,14 @@ ON CONFLICT (room_type_id, stay_date) DO NOTHING;
 6. The balance is always `total_minor` + non-voided folio charges - net paid. It is collected at the desk or online. Only `PAY_AFTER_CHECKOUT` reservations may be checked out with a balance owed.
 
 **Recording payments taken outside Stripe**
-1. Staff record cash, bank transfers and card payments taken on an external terminal as `payments` rows with `provider = 'MANUAL'` and `recorded_by_id`. They show as settled (`SUCCEEDED`) at once.
+1. Staff record cash, bank transfers and card payments taken on an external terminal as `payments` rows with `provider = 'MANUAL'` and `recorded_by_id`. They show as settled (`SUCCEEDED`) at once. Cash and external card are at most the balance. A bank transfer that arrived is recorded in every status; what is not owed becomes a waiting refund at once. Because of this, every balance counts a waiting refund as returned already (Spec 09).
 2. A bank transfer needs its receipt photo (`proof_public_id`) and its reference. An external card payment needs its terminal reference. Card numbers, expiry dates and CVV are never entered or stored anywhere.
 3. Refunds of these payments are recorded by staff once the money is returned (see "Automatic refunds", step 4). Disputes do not apply to them.
 
 **Outstanding balances**
 1. When a `PAY_AFTER_CHECKOUT` reservation is checked out with a balance owed, insert an `outstanding_balances` row as `OPEN` and notify the manager (`BALANCE_OUTSTANDING`).
 2. Before creating any reservation or checkout intent, refuse it with a stable error code if an `OPEN` row exists for the same lower-case email. The block is company-wide, across every branch.
-3. Payments recorded after checkout work as usual (online or at the desk). When the balance reaches 0, set the row to `SETTLED` and set `resolved_at`.
+3. Payments recorded after checkout work as usual (online or at the desk). When the balance reaches 0, set the row to `SETTLED` and set `resolved_at`. Voiding a charge after check-out can do the same. When a corrected payment leaves a pay-after-checkout guest owing money again, the row goes back to `OPEN` with `resolved_at` cleared, or is inserted with the amount owed then if there is none, and the managers are notified (Spec 09).
 4. A Branch Manager can write off a balance of a reservation of their own branch, and a Super Admin can write off any, with a reason.
 5. When a guest's data is anonymized, anonymize `guest_email` here too, but only for rows that are not `OPEN`.
 6. Only a guest who actually stayed can owe a balance. A no-show or an automatic cancellation never creates a row.
@@ -2058,7 +2062,7 @@ Each enum is a Java `enum` stored as `varchar` with a `CHECK`, using the upper-c
 - `REQUIRES_ACTION`: guest must complete a step such as 3-D Secure.
 - `SUCCEEDED`: money received, or refund completed.
 - `FAILED`: declined or errored.
-- `CANCELED`: abandoned before completion.
+- `CANCELED`: abandoned before completion, or a desk record corrected as a mistake.
 - `DISPUTED`: a chargeback is open.
 - `CHARGED_BACK`: the dispute was lost and the money was taken back.
 
@@ -2118,7 +2122,7 @@ Each enum is a Java `enum` stored as `varchar` with a `CHECK`, using the upper-c
 - `SYSTEM`: a scheduled job or webhook.
 
 **NotificationType** (`notifications.type`)
-- `NEW_BOOKING`, `BOOKING_CHANGED`, `BOOKING_CANCELLED`, `RESERVATION_APPROVED`, `RESERVATION_NO_SHOW`, `RESERVATION_AUTO_CANCELLED`, `REFUND_TO_RECORD`, `REFUND_FAILED`, `APPROVAL_REQUESTED`, `PAYMENT_ORPHAN_REFUNDED`, `PAYMENT_FAILED`, `DISPUTE_OPENED`, `DATA_REQUEST_RECEIVED`, `EMAIL_FAILED`, `LOW_AVAILABILITY`, `INVENTORY_DRIFT`, `BALANCE_OUTSTANDING`, `SYSTEM`.
+- `NEW_BOOKING`, `BOOKING_CHANGED`, `BOOKING_CANCELLED`, `RESERVATION_APPROVED`, `RESERVATION_NO_SHOW`, `RESERVATION_AUTO_CANCELLED`, `REFUND_TO_RECORD`, `REFUND_FAILED`, `REFUND_RETURNED_TWICE`, `APPROVAL_REQUESTED`, `PAYMENT_ORPHAN_REFUNDED`, `PAYMENT_FAILED`, `DISPUTE_OPENED`, `DATA_REQUEST_RECEIVED`, `EMAIL_FAILED`, `LOW_AVAILABILITY`, `INVENTORY_DRIFT`, `BALANCE_OUTSTANDING`, `SYSTEM`.
 
 **EmailStatus** (`email_outbox.status`)
 - `PENDING`: waiting to be sent or retried.
@@ -2129,5 +2133,5 @@ Each enum is a Java `enum` stored as `varchar` with a `CHECK`, using the upper-c
 - `UNPAID`, `PARTIALLY_PAID`, `PAID`, `PARTIALLY_REFUNDED`, `REFUNDED`. Derived from `payments`, ignoring `DISPUTED` and `CHARGED_BACK` rows.
 
 **Audit action constants** (`audit_logs.action`, plain strings)
-- `EMPLOYEE_INVITED`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ROOM_RELEASED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `CHECK_IN_UNDONE`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `REFUND_RECORDED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `ORPHAN_PAYMENT_REFUNDED`.
+- `EMPLOYEE_INVITED`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ROOM_RELEASED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `CHECK_IN_UNDONE`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `REFUND_RECORDED`, `PAYMENT_CORRECTED`, `REFUND_CORRECTED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_REOPENED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `ORPHAN_PAYMENT_REFUNDED`.
 - `RESERVATION_MARKED_NO_SHOW` stores `auto: true` (job) or `auto: false` (employee) in `after_data`. `ROOM_CLEANING_STARTED` is written by `SYSTEM` at check-out.

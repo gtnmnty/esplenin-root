@@ -75,7 +75,7 @@ All by the owner on 2026-12-26, in the `/architect` session.
 - AC-10: `GET /api/v1/history/bookings` with a live `X-History-Token` lists that address's reservations: every branch and status, staff-entered ones, and ones whose manage link has expired. No reservation of another address appears.
 - AC-11: Each item has exactly `reservationNumber`, `branchName`, `roomTypeNames`, `checkIn`, `checkOut`, `status`, `totalMinor` and `currency`. The answer is a `PageResponse` and holds no email, name, phone, id, payment data or token.
 - AC-12: Items come newest check-in first, then newest created. `size` defaults to 20; over 50 or under 1 answers 400.
-- AC-13: Names of an inactive branch or room type still show, and the total is the reservation's own.
+- AC-13: Names of an inactive branch or room type still show, and the total is the reservation's own. From Spec 09 on it includes the charges that count (owner, 2026-12-29).
 - AC-14: A missing, empty, malformed, unknown, revoked or other-purpose token (a manage token, a history session) gets the same 404. The link works one second before its expiry and is 404 at it.
 - AC-15: Wrong history links and wrong sessions count with wrong manage links: after 10 from one IP in 15 minutes every such request is 429 with `Retry-After`, valid ones too. A valid link uses no attempt, and parallel wrong links never get more than 10 answers of 404.
 - AC-16: `POST /api/v1/history/session` with a live history token answers 200 with `{token}` and stores a `HISTORY_SESSION` for the same email, hash only, expiring 30 minutes later. A wrong token is handled as in AC-14. After 30 starts from one IP in 15 minutes, good or wrong, the next is 429 with `Retry-After` and stores nothing; the list and the manage calls do not count.
