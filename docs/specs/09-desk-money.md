@@ -1,6 +1,6 @@
 # Spec 09 — Desk money (Phase 2c)
 
-Status: Ratified
+Status: Implemented
 Scope items: 28 (the rest), 32; voiding charges from 38; the charges email of 11
 Date: 2026-12-29
 
@@ -74,7 +74,7 @@ All by the owner on 2026-12-29, in the `/architect` session. A second reader the
 
 ## Acceptance criteria
 
-AC-25 to AC-28 were added after the check of this spec, so they sit out of order.
+AC-25 to AC-28 were added after the check of this spec, so they sit out of order. AC-29 was added after the audit of parts 2, 3 and 5 (`reports/20-transfers-and-corrections-audit.md`, M-2), decided by the owner on 2026-12-29.
 
 ### Charges
 
@@ -112,9 +112,10 @@ AC-25 to AC-28 were added after the check of this spec, so they sit out of order
 - AC-18: A refund record can be corrected in every status and stage of the booking.
   - A refund of a desk payment returns to "Refunds to record", without its old employee, reference and date. The audit entry keeps who had recorded it.
   - A hand-recorded card refund becomes `CANCELED`, and the failed refund is open again and can be settled once more. If Stripe turns out to have paid it meanwhile, it shows as paid instead.
-  - After check-out the debt is worked out again: at 0 it becomes `SETTLED`. As today, settling a failed refund is refused while the hotel would then hold less than the bill.
+  - After check-out the debt is worked out again: at 0 it becomes `SETTLED`. Settling a failed refund is refused while nothing is due to the guest, that is, while the hotel holds no more than the bill. When a part is due, see AC-29. A card refund that fails after a correction works the debt out again too.
 - AC-19: Two corrections at once: one succeeds, the other gets 409. `PAYMENT_CORRECTED` and `REFUND_CORRECTED` are audited with the employee, the amount and the reason, never the reference. Resending the old request of a corrected payment gets 409 `IDEMPOTENCY_KEY_REUSED`. For this code the page never says "try again": it says that this payment or charge was saved before and was corrected or voided since, and to press again only if it is a new one. Only that next press uses a new key.
 - AC-28: Nobody corrects a payment or a refund they recorded themselves, not even a Super Admin: 403 `OWN_RECORD`. The server compares employee ids. Each payment and refund in the staff answer says whether the signed-in employee may correct it and, if not, why, and the page shows that. Voiding a charge has no such limit.
+- AC-29: After check-out, a failed card refund that is larger than what the hotel holds above the bill is recorded for that part only. The page shows the part before staff confirm it, and "Refund again" is not offered. If the amount changed meanwhile, or was not confirmed, the server answers 409 `AMOUNTS_CHANGED` and saves nothing. The failed refund counts as settled. Example: ₱500 failed, then ₱200 cash was corrected, so ₱300 is recorded. Once that record is corrected, the part is due again.
 
 ### Left from Spec 08
 

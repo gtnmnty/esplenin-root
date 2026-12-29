@@ -65,7 +65,7 @@ Frontend (Next.js App Router) route groups: public guest pages, `/staff/*`, `/ad
 ## Storage Model
 
 - **PostgreSQL (Neon)**: all business data, checkout intents (deleted after completion or 24 h), audit log, outbox. App uses the pooled connection; Flyway uses the direct connection
-- **Cloudinary**: room photos (public). Bank transfer receipts are private, referenced by public id only, opened with short-lived signed links
+- **Cloudinary**: room photos (public). Bank transfer receipts are private, referenced by public id only, opened with short-lived signed links. `payments/CloudinaryClientGateway` is the only caller; the browser never sends a file to Cloudinary itself
 - **Redis**: shared cache, rate-limit counters, short-lived data. Checkout must not depend on it. The rate limits built so far (sign-in, forgot password, booking, manage and history) are in memory per instance until they move to Redis
 - **Loki (via Logback JSON + Alloy)**: sign-in events, kept 30 days. The database keeps only `last_login_at`
 - **Stripe**: card data. It never reaches our servers
@@ -111,4 +111,5 @@ Schema lives in `hotel_schema_v4.1.md` (39 tables), written to follow v0.3 plus 
 14. A booking has at most one open balance payment (a `PENDING` card row in `payments`), and it never counts as paid. Closing the booking wins over it: it is closed at Stripe first, with no transaction open, and a charge that still goes through is refunded automatically. A job settles the open payments of cancelled and no-show bookings
 15. Every call to Stripe goes through one circuit breaker and one limit on calls at the same time (`payments/StripeClientGateway`). When it is open or full, callers get the normal 503 at once
 16. A failed card refund is settled once: sent again while Stripe itself has failed none, or recorded as returned by cash or bank transfer. Stripe is asked first, so money already returned or a disputed payment is refused
-17. Room types of an inactive theme are hidden and cannot be booked. Existing bookings keep their names
+17. After check-out, a record of a failed card refund returns at most what is still due, and only the amount staff confirmed (Spec 09 AC-29)
+18. Room types of an inactive theme are hidden and cannot be booked. Existing bookings keep their names
