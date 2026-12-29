@@ -100,7 +100,7 @@ AC-25 to AC-28 were added after the check of this spec, so they sit out of order
 - AC-25: A transfer is recorded in every status and stage of a booking. What is above the balance, or all of it when nothing is owed, becomes a waiting refund in the same transaction, and staff get `REFUND_TO_RECORD`. The page shows that amount first and staff confirm it. If it changed meanwhile, the server answers 409 and saves nothing.
 - AC-26: A transfer with the reference of a counted transfer of the same booking gets 409 `REFERENCE_ALREADY_USED`, ignoring upper and lower case and outer spaces, also when both are sent at once. After a correction the reference is free again. A repeat with the same idempotency key is still a success: method, amount and reference are compared, not the confirmed surplus and not the file, so the receipt saved first stays. References of refunds do not count here.
 - AC-27: When Stripe refuses a balance as too small, the server answers 409 `AMOUNT_TOO_SMALL`, and `/manage/payment` says to pay it at the hotel, with no retry button. The checkout of a new booking keeps `PAYMENT_UNAVAILABLE`.
-- AC-30: While a refund waits at the desk, such as the surplus of a transfer, the check-out, cancel and no-show dialogs name its amount apart from what they return themselves. `/manage` shows it as being refunded, also before check-in and during the stay (owner, 2026-12-29).
+- AC-30: While a refund waits at the desk, such as the surplus of a transfer, the check-out, cancel and no-show dialogs name its amount apart from what they return themselves. `/manage` shows it as being refunded, also before check-in and during the stay. The cancellation, expiry and no-show emails count it too, as the check-out email does (owner, 2026-12-29).
 
 ### Corrections
 
