@@ -58,7 +58,7 @@ Table owners (decided 2026-11-28). Each package keeps its entities in `models/en
 | `audit` | audit_logs |
 | `admin` | legal_document_versions, marketing_consents, data_requests |
 
-`shedlock` has no entity (ShedLock manages it). Entities reference other rows by plain `UUID` fields only, with no JPA associations or cascades.
+`shedlock` has no entity (ShedLock manages it). Entities reference other rows by plain `UUID` fields only, with no JPA associations or cascades. A `jsonb` column is mapped with `@JdbcTypeCode(SqlTypes.JSON)`, for example the email parameters and `folio_charges.tax_lines` (the taxes a charge was added with, `V6`).
 
 Frontend (Next.js App Router) route groups: public guest pages, `/staff/*`, `/admin`.
 
