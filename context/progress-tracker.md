@@ -289,7 +289,7 @@ Update this file after every meaningful implementation change.
   - 2a Queue and rooms (Scope 21, 23, 26, 27, 34, 37, and the approval, no-show and expiry emails of 11): `docs/specs/06-queue-and-rooms.md`, ratified 2026-12-26. Six parts: 1 read bookings, 2 notices, 3 actions, 4 no-show and Pending expiry job (1 to 4 backend), 5 desk pages, 6 desk actions (5 and 6 frontend). All merged (2026-12-27), see Completed. Release it together with 2b (Before production)
   - 2b Stay (Scope 29, 30, 31, 35, 36, with early checkout from 24 and cash and external card from 28): `docs/specs/07-stay.md`, ratified 2026-12-28. Built and merged (2026-12-28), see Completed. Eight parts: 1 check-in, 2 desk payments and refunds to record, 3 check-out and cleaning, 4 transfer (`V5`), 5 board and calendar (1 to 5 backend), 6 arrivals, check-in and `/manage`, 7 payments and check-out, 8 transfer, board and calendar (6 to 8 frontend)
   - 2c Desk money (Scope 28, 32, voiding charges from 38, the charges email of 11): `docs/specs/09-desk-money.md`, ratified 2026-12-29. Built and merged (2026-12-29), see Completed. Five parts: 1 charges and the bill (`V6`), 2 bank transfers and payments before check-in, 3 corrections and the leftovers of Spec 08 (1 to 3 backend), 4 the bill, 5 transfers and corrections (4 and 5 frontend)
-  - 2d Staff bookings (Scope 22, resend part of 33): walk-in and phone bookings, resend confirmation email. No spec yet
+  - 2d Staff bookings (Scope 22, resend part of 33): `docs/specs/10-staff-bookings.md`, ratified 2026-12-29. Three parts: 1 walk-in and phone bookings, 2 resend the booking link (1 and 2 backend), 3 the "New reservation" dialog and the resend button (frontend). No migration. Not built yet
   - 2e Changes (Scope 24, 25, 41): reschedule, modify, extend, Supervisor override. Early checkout moved to 2b (Spec 07). No spec yet
 - Not in any phase yet, and both needed before production: the data retention job and the hourly backups (see Before production). The owner picks the phase; S14 is locked
 
@@ -298,6 +298,10 @@ Update this file after every meaningful implementation change.
 - `e2e/manager-admin-pages.spec.ts` "list states preview with ?preview" fails most of the time, also on a clean `main` (8 of 8 on 2026-12-24): the table still shows with `preview=empty`. The page runs on sample data. Not caused by Phase 1b Part 6 and not looked into yet
 - Room type list on every page view (audit of the guest rooms, 2026-12-18, L-2): the guest dropdown reads every room type, page after page, on each homepage and `/rooms` view. Fine for ten room types (owner: leave it until the catalog grows). Then add an endpoint or a `maxGuests` field on `GET /branches`, or decide how stale a cached limit may be
 - Inactive themes (found building Phase 1a, 2026-12-13): decided by the owner (2026-12-27, Spec 08 decision 4). Their rooms are hidden and cannot be booked, at once; existing bookings stay valid. Merged (2026-12-28)
+- Phase 2d (Spec 10, 2026-12-29), none blocks the build:
+  - Staff cannot correct a guest's email. A wrong address means cancel and enter again. Decide with 2e Changes: it is a scope change, and lets an employee send a private link to an address of their choice
+  - A walk-in after midnight cannot book the night that just ended: check-in starts from today's date in the branch. Decide before production
+  - Assumed in the spec, not asked one by one: see its Assumptions
 - Phase 2c (Spec 09, 2026-12-29), none blocks the build:
   - Read the guest texts `email.refundByHand.*` and `email.checkOutBill.*`: the bill email does not say how to pay a balance, and the one sent after a void looks like the first
   - A guest who paid by cash and card may get the money of a voided charge back at the desk or on the card, whichever payment is newer
@@ -520,6 +524,10 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - A rule refusal at verify closes the code dialog, and `/book` reacts as for the same code at step 1
   - Page texts state no S08 number (code life, unpaid limit, link life). The code length is one frontend constant, and wait times come from `Retry-After`. Reason: no endpoint returns these settings
   - Browser tests: every state mocks the browser's `/api/v1` calls; one separate spec runs the whole flow for real with a new email and the code from Mailpit, and leaves one booking per run
+- Phase 2d decisions (owner, 2026-12-29, from `/architect`; all three are in `docs/specs/10-staff-bookings.md`):
+  - Staff bookings take one guest number, as online (`adults = guests`, `children = 0`). Replaces the sentence in Spec 01 that children are added with staff bookings. Reason: no document defines a child's age, and S04 lists one field
+  - The resend sends its own text with a new manage link, in every status while a link can still work, with no cooldown. Reason: the confirmation text says "pending", which is false after approval, and S08 has no number for a cooldown
+  - No email correction in 2d. Reason: no scope item lets staff edit guest details, and it would let an employee redirect a private link
 - Phase 2c decisions (owner, 2026-12-29, from `/architect` and the check of the spec; all nine are in `docs/specs/09-desk-money.md`):
   - A charge keeps a copy of each tax (`tax_lines`, `V6`). Tax already inside the price is shown, never added to the bill. Reason: a charge cannot be edited later and tax rules change, so the invoice's VAT must be stored now
   - Voiding a charge moves from Phase 3 to 2c: Supervisor or higher, also after check-out. Reason: check-out is refused while money is owed, so a typing mistake could stop a guest from leaving, or leave a debt nobody can remove
