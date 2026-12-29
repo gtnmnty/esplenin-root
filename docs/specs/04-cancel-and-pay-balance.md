@@ -113,7 +113,7 @@ Both are public, like the manage view: the token in the `X-Manage-Token` header 
 | Balance | `total_minor` minus net paid; 0 if `CANCELLED` or `NO_SHOW` | Decided |
 | Refund amount | Each succeeded payment minus its `PENDING` and `SUCCEEDED` refunds | Decided |
 | "Is being refunded" amount | `paidMinor` of a `CANCELLED` booking, while above 0 | Decided |
-| Refund amount in the email | The sum of the refund rows the cancellation created | Decided |
+| Refund amount in the email | The sum of the refunds still on their way, older ones too (changed by Spec 09 AC-30, 2026-12-29; before: only those the cancellation created) | Decided |
 | Nights to release | `reservation_nights` from today on, branch timezone | Proposed |
 | Open balance payment | `payments`: `PAYMENT`, `STRIPE`, `PENDING` | Decided |
 | Booking of a Stripe event | `metadata.reservation_id` of the PaymentIntent | Decided |
