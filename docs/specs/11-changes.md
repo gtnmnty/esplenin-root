@@ -1,6 +1,6 @@
 # Spec 11 — Changes (Phase 2e)
 
-Status: Implemented, except one point of AC-27 (see Open decisions)
+Status: Implemented
 Scope items: 24 (early checkout was built in 2b), 25, 41; a new "booking changed" email under 11; a new item, correct the guest's email of a staff booking
 Date: 2026-12-30
 
@@ -17,7 +17,7 @@ The rules of schema section 7, "Changing a booking" and "Rescheduling a late arr
 ## Language we agreed on
 
 - **Reschedule**: staff move the check-in date to a later date before check-in, for a late arrival. The check-out date is optional; left empty, the number of nights stays the same. A reason is required. Audit action `RESERVATION_RESCHEDULED`, refund reason `BOOKING_RESCHEDULED`.
-- **Modify**: any other date change before check-in (an earlier check-in, a longer or shorter stay), or a change of guest count. No reason is needed below the limit. Audit action `RESERVATION_MODIFIED`, refund reason `BOOKING_MODIFIED`.
+- **Modify**: any other date change before check-in (an earlier check-in, a longer or shorter stay), or a change of guest count. Below the limit only a later check-in date needs a reason (decision 8). Audit action `RESERVATION_MODIFIED`, refund reason `BOOKING_MODIFIED`.
 - **Extend**: a later check-out date for a guest who has checked in. Nothing else can change in house.
 - **Date change**: one reschedule or one modify that changes a date before check-in. Each adds 1 to `date_change_count`. A change of guest count only, an extension and an early checkout do not count (Spec 06).
 - **Supervisor override**: after 2 date changes a Receptionist is refused. A Supervisor or higher makes the change themselves, with a required reason, and the audit entry holds `override: true`. There is no approval request.
@@ -41,13 +41,24 @@ All by the owner on 2026-12-30, in the `/architect` session.
    - Cancelling a booking does not end its links, as today: the guest follows the refund with them, and the page shows no name, email or phone.
    - There is no limit on the number of corrections; each is audited.
 
+Decided by the owner on 2026-12-30 as well, after the five parts were merged:
+
+6. **A room lost after the preview.** A reschedule or a Modify is refused when the booking would lose its room and the preview did not say so. The dialog shows the preview again, with the warning; saving then releases the room. When the warning was seen, or the room is free again, the save goes through. Reason: staff may not take a room from a guest without knowing it.
+7. **Two desks at the same moment.** The request says which dates and guests staff saw, or which email address, and it is refused when the booking no longer has them. Only these fields are compared. An extension does not send them: the dialog reads the booking again before it saves. Reason: the slower desk would undo a change it never saw.
+8. **A Modify to a later check-in date needs a reason**, like a Reschedule. Reason: the log must say why a guest arrives later, whichever button was used.
+9. **A bill that grows keeps the money that waits at the desk.** When a longer stay or an extra charge leaves money owed, refunds that staff still have to return by hand are cancelled, newest first and only as far as needed; the rest of the last one waits as a new refund. Card refunds are on their way already and are not cancelled. A booking with money due is never shown as Paid. Reason: the guest would get money back and pay it again. Example: Ana paid 3 nights in cash, leaves a night earlier, and 1 night waits to be returned. She takes the night back: nothing is returned and nothing is owed.
+10. **A failed card refund is limited before check-out too.** It is recorded by hand or sent again only as far as the hotel holds more than the bill (Spec 09 AC-29 had this after check-out). A cancelled booking or a no-show has no bill, so all of it goes back. Reason: a longer stay may have used the money since.
+11. **The booked tax on an added night.** When a nightly tax rule has ended and a rule with the same code replaced it, an added night pays the amount of the booking. When nothing replaced it, the night pays no such tax. Reason: decision 1. Before going live, an accountant must confirm that the booked amount may be charged after a raise.
+
+A check-in that is undone after an extension keeps the longer stay, and this does not count as a date change.
+
 ## Where every value comes from
 
 | Value | Source | Status |
 | --- | --- | --- |
 | Rate of a kept night | `reservation_nights` | Decided |
 | Rate of an added night | `room_types.price_minor` when the change is saved | Decided |
-| Taxes of the changed stay | The booking's `reservation_tax_lines`; for a nightly tax, the dates of its `tax_rules` row | Decided |
+| Taxes of the changed stay | The booking's `reservation_tax_lines`; for a nightly tax, the dates of its `tax_rules` row, and for an added night also those of a rule with the same code | Decided |
 | New subtotal, tax, total, price difference | Computed by the server | Decided |
 | Refund or new balance | `PaymentService.refundAbove` and `heldAbove`, `ReservationService.balanceMinor` | Decided |
 | Refund reason | `BOOKING_RESCHEDULED` for a reschedule, else `BOOKING_MODIFIED` | Decided |
@@ -105,7 +116,7 @@ All endpoints are under `/api/v1/staff/reservations`.
 
 - AC-25: "Reschedule" and "Modify" open real dialogs for Pending and Approved bookings before check-in. Reschedule has check-in date, optional check-out date and reason. Modify has both dates and guests.
 - AC-26: Before confirming, staff see the new total, the difference, the refund or the new balance, and a warning when the room will be released.
-- AC-27: The dialog shows "Date changes used: n of 2", with both numbers from the server. At the limit a Receptionist sees the form disabled with "Ask a Supervisor"; a Supervisor or higher sees a required reason.
+- AC-27: The dialog shows "Date changes used: n of 2", with both numbers from the server. At the limit a Receptionist sees the dates disabled with "Ask a Supervisor" and can still change the number of guests (owner, 2026-12-30); a Supervisor or higher sees a required reason.
 - AC-28: Every refusal of Part 1 shows its own text. After success the desk lists and the booking panel show the new state.
 
 ### Part 5, Extend stay and Correct email (frontend)
@@ -113,6 +124,17 @@ All endpoints are under `/api/v1/staff/reservations`.
 - AC-29: "Extend stay" is offered for a guest in house, with the preview of AC-26, and shows the refusals of Part 2.
 - AC-30: "Correct email" is offered only to a Supervisor or higher and only on an open staff booking. It has the address and a required reason.
 - AC-31: All new texts are in `messages/en/staff.json`. No color is hard-coded. `pnpm lint` and `pnpm build` pass. The mocked `desk-*` specs cover AC-25 to AC-30.
+
+### After the merge (decisions 6 to 11)
+
+- AC-33: `POST /{id}/reschedule` and `/{id}/modify` take `seen`: the old check-in date, check-out date and number of guests, and `roomReleased` of the preview. A missing one is 400. Another stay than the booking has is 409 `BOOKING_CHANGED`, and nothing changes. Of two desks that save at the same moment, one succeeds.
+- AC-34: A change that releases the room while `seen.roomReleased` is false is 409 `ROOM_TAKEN`, and nothing changes. The dialog then shows the preview again with the warning, and saving works.
+- AC-35: `POST /{id}/guest-email` takes `currentEmail`, the address staff saw. Another one than the booking has is 409 `BOOKING_CHANGED`, and nothing changes.
+- AC-36: A Modify to a later check-in date without a reason is 400 `VALIDATION_FAILED`. Any other Modify below the limit needs none. The dialog says so before it sends.
+- AC-37: When a change, an extension or a charge leaves a balance, waiting desk refunds of the booking become `CANCELED`, newest first and only as far as the balance needs. The rest waits as a new refund. Each one is audited as `REFUND_CANCELED`. The preview shows the balance after this, and the dialog says not to return waiting money before the change is saved. Card refunds stay as they are.
+- AC-38: While a balance is due, the payment status is never `PAID` on the desk pages and on `/manage`. Without a finished refund it is `PARTIALLY_PAID`. A closed booking owes nothing, so its status does not change.
+- AC-39: On an open booking a failed card refund is recorded only for what the hotel holds above the bill, and "Refund again" is offered only when that is all of it. When nothing is above the bill, both are refused with 409 `REFUND_NOT_REPEATABLE`. On a cancelled booking or a no-show all of it can be returned.
+- AC-40: An added night outside the dates of the booked nightly tax rule pays the booked amount when a rule with the same code of the same branch covers the night, and nothing otherwise. A stay booked across a raise has a line for each rule; such a night pays one of them, the latest. The night keeps this tax when the stay is changed again.
 
 ### All parts
 
@@ -124,7 +146,7 @@ Not asked one by one in the session.
 
 - A reschedule moves the check-in date later only. An earlier check-in date is a Modify.
 - The limit of 2 is an app setting, not a branch setting.
-- The changes take no idempotency key. A repeated request is refused as `NOTHING_CHANGED` or `AMOUNTS_CHANGED`.
+- The changes take no idempotency key. A repeated request is refused as `BOOKING_CHANGED`, an extension as `NOTHING_CHANGED`.
 - A room block or an inactive room on the new dates counts as "room not free".
 - The stay check of a booking applies: a change that needs new nights is refused when the room type is inactive or the branch is closed.
 - Guest count is one number (`adults` = guests, `children` = 0), as every booking stores it (Spec 10 decision 1).
@@ -137,7 +159,6 @@ Not asked one by one in the session.
 ## Open decisions
 
 - The S02 edits in the project documentation (the new email under 11, the new scope item) and their numbers. Owner.
-- AC-27: at the limit a Receptionist can still change the number of guests in Modify, because the server limits date changes only. Owner: accept it, or disable the whole form.
 - Oversold nights (Spec 04 audit, A-1): releasing the nights of a change on an oversold night can still put a room on sale that does not exist. Not solved here. Owner.
 - The manage view's separate reads (audit item L-3 in the tracker) were said to need `REPEATABLE READ` once staff change dates. Done in Part 1: both views read one snapshot.
 - A closed Stripe payment can come back once after staff change a balance (tracker, Phase 1d). Known and accepted so far. Owner.
