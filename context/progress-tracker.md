@@ -12,7 +12,7 @@ Update this file after every meaningful implementation change.
 
 ## Completed
 
-- Phase 2d security fixes (Spec 10, 2026-12-30). Built, waiting for the merge: backend gtnmnty/Esplenin_backend#87 first, then frontend gtnmnty/Esplenin_frontend#64. No migration:
+- Phase 2d security fixes (Spec 10, 2026-12-30). Merged: backend gtnmnty/Esplenin_backend#87 and frontend gtnmnty/Esplenin_frontend#64. Deploy the backend first. No migration:
   - A staff booking refused for an open balance is audited (`BOOKING_REFUSED`, without the address), and the balance is checked last
   - No email to a guest holds the typed name any more: the desk and a card checkout do not check the address first. Emails to employees keep it
   - A booking has at most one waiting `BOOKING_LINK` email: a resend replaces it
