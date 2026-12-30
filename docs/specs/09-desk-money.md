@@ -86,7 +86,7 @@ AC-25 to AC-28 were added after the check of this spec, so they sit out of order
 - AC-6: The staff rows and details, `/manage`, the online balance payment and check-out all show the same balance, charges included. The payment status uses the bill, not only the room total. `/manage` lists the charges that count and the total with them, and `/history` shows the same total. After check-out it compares the money held with the bill, so a guest who paid for charges is never told that a refund failed or is on its way when none was due.
 - AC-7: Check-out, early or not, keeps enough money for the charges and refunds only what is above the bill. A debt includes unpaid charges. A charge added while a surplus waits is still owed. A charge added or voided while the check-out dialog is open gives 409 with the new amounts. The dialog's total before and after are both the bill, so charges never look like a price rise.
 - AC-8: Undo check-in gets 409 while a charge still counts.
-- AC-9: Check-out sends one email when there are charges that count or a refund. It lists the charges, tax, paid, balance and any refund, card and desk money apart, and speaks of a refund only when there is one. With neither, check-out sends no email.
+- AC-9: Check-out sends one email when there are charges that count or a refund. It lists the charges by their type, quantity and amount, never the description that staff typed (owner, 2026-12-30: that text could carry a false link to an address nobody checked; `/manage` still shows it), the tax, paid, balance and any refund, card and desk money apart, and speaks of a refund only when there is one. With neither, check-out sends no email.
 
 ### Payments
 
