@@ -57,7 +57,7 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05 to S13). Where this file 
 
 - Business data in PostgreSQL. Schema changes only through Flyway migrations (forward only; fix mistakes with a new migration)
 - Reservations and payments are never deleted, only cancelled or voided
-- Audit log is append-only. Write an entry for every important action (including reasons for overrides)
+- Audit log is append-only. Write an entry for every important action (including reasons for overrides). It holds no guest data, with one exception: the correction of a guest's email keeps the old and the new address, both masked
 - Keys are time-ordered UUIDs (`checkout_intents` uses a random one so it cannot be guessed). Statuses and types are text with a CHECK constraint, not database enums
 - Receipts: JPG, PNG, PDF only, 5 MB max, real file type checked, private Cloudinary files, store only the public id
 - Copy taxes and prices onto the reservation at booking time
