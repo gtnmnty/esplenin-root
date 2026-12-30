@@ -61,26 +61,26 @@ All by the owner on 2026-12-29, in the `/architect` session.
 - AC-2: The booking is saved at once as `PENDING` with the sent source (`WALK_IN` or `PHONE`), the employee in `created_by_id`, no room, and its nights and tax lines. No checkout intent and no payment row is made, and Stripe is not called: it works while Stripe is down. The answer is the staff details of the new booking.
 - AC-3: The server works out every amount; the request carries none. Full sets the amount due to the total, Down payment to the quote's down payment, Pay after checkout to 0. An option the branch does not offer gets 409 `PAYMENT_OPTION_NOT_OFFERED`.
 - AC-4: The stay rules of an online booking apply with the same errors: check-in in the past or beyond the advance limit, too many nights, too many guests, an inactive branch, room type or theme. A full night gets 409 `ROOM_UNAVAILABLE`, saves nothing and claims no night. Of two bookings for the last room at once, one succeeds.
-- AC-5: An open outstanding balance under the email, at any branch, in any letter case, gets 409 `OUTSTANDING_BALANCE` and saves nothing.
+- AC-5: An open outstanding balance under the email, at any branch, in any letter case, gets 409 `OUTSTANDING_BALANCE` and saves no booking. The refusal is audited as `BOOKING_REFUSED` with the employee and the room type, without the address. The balance is checked last, so a request that cannot be saved for another reason never tells whether the address owes money (security fix, 2026-12-30).
 - AC-6: An email with 2 active unpaid reservations still gets a staff booking with Pay after checkout.
 - AC-7: Without the terms tick the request gets 400. With it, the booking stores the time and the three current legal versions. With no published version it gets 503 `BOOKING_UNAVAILABLE`.
 - AC-8: Name and email are required, phone (E.164) and country optional, guests at least 1, with the limits of the online form. Source `ONLINE` gets 400. The email is trimmed and lower-cased.
 - AC-9: The request needs an idempotency key, otherwise 400. The same request twice, also at once, saves one booking and answers with it. The same key with another email, room type, dates, guest count, option or source gets 409 `IDEMPOTENCY_KEY_REUSED`.
-- AC-10: `RESERVATION_CREATED` is audited with the employee. The guest gets the confirmation email, and its link opens `/manage`, where the guest can cancel and pay online. The branch gets `NEW_BOOKING`. No marketing consent is stored. The booking shows in the Pending queue and the search, and can be assigned, paid at the desk and cancelled.
+- AC-10: `RESERVATION_CREATED` is audited with the employee. The guest gets the confirmation email, which does not hold the guest's name: the desk types the name and the address, so the name could carry any text to anyone (security fix, 2026-12-30; it holds for every email to a guest). Its link opens `/manage`, where the guest can cancel and pay online. The branch gets `NEW_BOOKING`. No marketing consent is stored. The booking shows in the Pending queue and the search, and can be assigned, paid at the desk and cancelled.
 
 ### Resend
 
 `POST /api/v1/staff/reservations/{id}/resend-confirmation`
 
 - AC-11: All four roles in their own branch, a Super Admin in any. Signed out gets 401, another branch's booking 404.
-- AC-12: Each call queues one email to the booking's address with a new manage link, in every status. Its text is true in every status. Links sent earlier still open the booking.
+- AC-12: Each call queues one email to the booking's address with a new manage link, in every status. A resend replaces the one that still waits to be sent, so a booking has at most one waiting email of this kind (security fix, 2026-12-30). Its text is true in every status. Links sent earlier still open the booking.
 - AC-13: It gets 409 `CONFIRMATION_NOT_AVAILABLE` when the link's life is over (30 days after check-out), when the booking was saved as cancelled because the room was gone, and when the guest is anonymized. Nothing is sent.
 - AC-14: `CONFIRMATION_RESENT` is audited with the employee. The token and the address appear in no log, audit entry or answer.
 
 ### Pages
 
 - AC-15: "New reservation" on the dashboard and in Reservations opens the dialog for all four roles, with the fields of S04 page 13 plus Walk-in or Phone. It offers the room types and themes the guest site offers for those dates, shows the price breakdown from the server, and hides options the branch does not offer. A Super Admin books in the selected branch.
-- AC-16: A review step shows the stay, the price, the option and "Confirmation goes to" with the address. After saving, the dialog closes, the new booking's panel opens and the lists refresh.
+- AC-16: A review step shows the stay, the price, the option and "Confirmation goes to" with the address. After saving, the dialog closes, the new booking's panel opens and the lists refresh. When the saved total or amount due differs from the review, a message says so with the saved amounts and stays until it is closed.
 - AC-17: Each refusal has its own text and keeps the form's content: room gone, balance owed, option not offered, stay limits, booking unavailable.
 - AC-18: The booking panel has "Resend confirmation email", with a confirm dialog that names the address. When the server says it is not available, the button is off with the reason.
 - AC-19: One press sends one request. The same content keeps its key until it is saved. After a timeout the page says that the result is not known and never sends again by itself. The dialogs work by keyboard, all texts are in the four message files, and no guest data enters a URL.
@@ -95,7 +95,7 @@ Listed in the plan the owner confirmed, not asked one by one.
 - The balance block shows at save only. There is no lookup while typing: it would let staff probe any address. The text names no amount and no branch.
 - A staff booking with nothing paid counts toward the guest's own online limit of 2 unpaid reservations, as the count works today.
 - The desk's own bookings also raise `NEW_BOOKING`.
-- No rate limit on either endpoint. Both need a signed-in employee and are audited.
+- No rate limit on either endpoint. Both need a signed-in employee and are audited, a refusal for an open balance too.
 - Assigning a room stays its own step after the booking is saved.
 
 ## Open decisions

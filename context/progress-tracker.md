@@ -12,6 +12,12 @@ Update this file after every meaningful implementation change.
 
 ## Completed
 
+- Phase 2d security fixes (Spec 10, 2026-12-30). Built, waiting for the merge: backend gtnmnty/Esplenin_backend#87 first, then frontend gtnmnty/Esplenin_frontend#64. No migration:
+  - A staff booking refused for an open balance is audited (`BOOKING_REFUSED`, without the address), and the balance is checked last
+  - No email to a guest holds the typed name any more: the desk and a card checkout do not check the address first. Emails to employees keep it
+  - A booking has at most one waiting `BOOKING_LINK` email: a resend replaces it
+  - The page says when a booking was saved at another total or amount due than the review showed. The staff details have `requiredPaymentMinor`
+  - Checks: backend 1858 of 1858, browser 571 of 571 in the desk and staff specs with mocked calls. Audited: one Medium and two Low fixed, one Medium left (Open Questions, Phase 2d). Not tried with the page and the backend running together
 - Phase 2d Staff bookings (Spec 10), part 3, the "New reservation" dialog and the resend button (2026-12-30). Frontend gtnmnty/Esplenin_frontend#62:
   - "New reservation" on the dashboard and in Reservations opens a dialog for every staff role: source, guest, stay, room type and payment option, then a review with the server's price. After saving, the booking's panel opens
   - Each refusal has its own text and keeps what was typed. After a lost answer the page says that the result is not known, and the same details send the same `Idempotency-Key`. The keys are only in memory, as for desk payments: a reload forgets them, so look in Reservations first
@@ -316,7 +322,8 @@ Update this file after every meaningful implementation change.
 - Phase 2d (Spec 10, 2026-12-29), none blocks the build:
   - Staff cannot correct a guest's email. A wrong address means cancel and enter again. Decide with 2e Changes: it is a scope change, and lets an employee send a private link to an address of their choice
   - Cancelling a booking does not end its links (audit of part 2, 2026-12-30): a link sent to a wrong address still opens the cancelled booking until 30 days after check-out. The page shows the stay and the money, no name, email or phone. Decide with the point above
-  - The resend has no limit, as decided. The email job sends about 40 emails a minute for all branches, so repeated resends delay confirmations and bills at every branch; booking codes, history codes and password resets go first. Check the mail provider's sending limit before production
+  - The description of a charge is typed by staff and printed in the check-out bill, to an address that staff may have typed too, so it can carry any text, such as a false link (audit, 2026-12-30). It needs a full stay, and every step is audited. Decide before production: print the type of the charge instead, or accept it
+  - The resend has no limit, as decided, but one booking has at most one waiting email. The email job sends about 40 emails a minute for all branches, so repeated resends delay confirmations and bills at every branch; booking codes, history codes and password resets go first. Check the mail provider's sending limit before production
   - A walk-in after midnight cannot book the night that just ended: check-in starts from today's date in the branch. Decide before production
   - Assumed in the spec, not asked one by one: see its Assumptions
 - Phase 2c (Spec 09, 2026-12-29), none blocks the build:
