@@ -1,6 +1,6 @@
 # Spec 10 — Staff bookings (Phase 2d)
 
-Status: Ratified
+Status: Implemented
 Scope items: 22; the resend part of 33
 Date: 2026-12-29
 
