@@ -16,6 +16,7 @@ Update this file after every meaningful implementation change.
   - `POST /staff/reservations` saves a walk-in or phone booking at once as `PENDING`, with the source and the employee. No email code, no checkout intent, no Stripe call and no limit of 2 unpaid bookings. The stay rules, availability and the outstanding balance block apply as online. An idempotency key is required
   - The online path and the staff path save a booking through the same code in `ReservationService`. The staff details answer has `canResendConfirmation`, always false until part 2
   - Also fixed: a zero character in the guest name of an online checkout, or in the email of a staff sign-in, gave 500. Both are 400 now
+  - Second audit and test round (2026-12-30), gtnmnty/Esplenin_backend#85: an email that grows past 254 characters in lower case is 400, and a down payment on a free room type is 409 `PAYMENT_OPTION_NOT_OFFERED`. Both gave 500 before, online too. `StaffBookingEdgeTests` added. Backend 1846 of 1846
 - Phase 2c Desk money (Spec 09), parts 2, 3 and 5, bank transfers and corrections (2026-12-29). Backend gtnmnty/Esplenin_backend#82, frontend gtnmnty/Esplenin_frontend#60. No migration:
   - `POST /staff/reservations/{id}/payments` also takes a bank transfer, as a form with the receipt. New: `GET /payments/{paymentId}/receipt` (a link for 5 minutes), `POST /payments/{paymentId}/correct` and `POST /refunds/{refundId}/correct`. Cash, terminal card and transfer also work before check-in
   - New codes: `RECEIPT_NOT_STORED` (503), `REFERENCE_ALREADY_USED`, `REFUND_FINISHED`, `NOT_A_DESK_PAYMENT` (409) and `OWN_RECORD` (403). New notice `REFUND_RETURNED_TWICE`
@@ -303,6 +304,7 @@ Update this file after every meaningful implementation change.
 - Room type list on every page view (audit of the guest rooms, 2026-12-18, L-2): the guest dropdown reads every room type, page after page, on each homepage and `/rooms` view. Fine for ten room types (owner: leave it until the catalog grows). Then add an endpoint or a `maxGuests` field on `GET /branches`, or decide how stale a cached limit may be
 - Inactive themes (found building Phase 1a, 2026-12-13): decided by the owner (2026-12-27, Spec 08 decision 4). Their rooms are hidden and cannot be booked, at once; existing bookings stay valid. Merged (2026-12-28)
 - Phase 2d (Spec 10, 2026-12-29), none blocks the build:
+  - For part 3: `payChoices` in `frontend/features/booking/stay.ts` still offers a down payment of 0 (a free room type), and the server refuses it with 409. Hide it at 0 on `/book` and in the new dialog
   - Staff cannot correct a guest's email. A wrong address means cancel and enter again. Decide with 2e Changes: it is a scope change, and lets an employee send a private link to an address of their choice
   - A walk-in after midnight cannot book the night that just ended: check-in starts from today's date in the branch. Decide before production
   - Assumed in the spec, not asked one by one: see its Assumptions
