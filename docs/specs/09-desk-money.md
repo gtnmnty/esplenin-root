@@ -110,7 +110,7 @@ AC-25 to AC-28 were added after the check of this spec, so they sit out of order
   - Before check-out the balance rises by that amount.
   - After check-out, for a pay-after-checkout guest, a debt is opened with the amount owed now (`BALANCE_RECORDED`), or the settled one is set back to `OPEN` (`BALANCE_REOPENED`). The email is blocked again and the Managers get `BALANCE_OUTSTANDING`. For any other guest the correction gets 409 `BALANCE_OWED` and saves nothing when money would then be owed.
   - An online card payment gets 409 `NOT_A_DESK_PAYMENT`, a payment corrected before 409 `BOOKING_CHANGED`. A Receptionist gets 403.
-- AC-18: A refund record can be corrected in every status and stage of the booking.
+- AC-18: A refund record can be corrected in every status and stage of the booking. While the guest owes money, the refund pays that first (Spec 11 AC-41).
   - A refund of a desk payment returns to "Refunds to record", without its old employee, reference and date. The audit entry keeps who had recorded it.
   - A hand-recorded card refund becomes `CANCELED`, and the failed refund is open again and can be settled once more. If Stripe turns out to have paid it meanwhile, it shows as paid instead.
   - After check-out the debt is worked out again: at 0 it becomes `SETTLED`. Settling a failed refund is refused while nothing is due to the guest, that is, while the hotel holds no more than the bill. When a part is due, see AC-29. A card refund that fails after a correction works the debt out again too.
@@ -135,7 +135,7 @@ Listed in the plan the owner confirmed, not asked one by one.
 
 - All charge types are taxed alike, damage too: the schema has no exemption for a type.
 - A refund goes back the way it was paid. Cash paid in advance cannot be recorded as returned by transfer.
-- A guest who overpaid online because a charge was voided gets the rest back at check-out.
+- A guest who overpaid online because a charge was voided, or a refund record was corrected, while they were paying gets the rest back at check-out.
 - `/manage` does not list voided charges. Staff see them.
 - A correction sends the guest no email, also when an earlier email said that money was returned or will be. Staff contact the guest.
 - The waiting refund of a transfer's surplus sends the guest no email either, as for a late card payment today.

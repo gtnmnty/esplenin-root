@@ -12,6 +12,10 @@ Update this file after every meaningful implementation change.
 
 ## Completed
 
+- A corrected refund pays what the guest owes first (Spec 11 decision 12, AC-41, 2026-12-31). Backend gtnmnty/Esplenin_backend#95, frontend gtnmnty/Esplenin_frontend#68. No migration:
+  - When a Supervisor corrects a refund record that was wrongly marked as returned while the guest owes money, the refund is canceled as far as the balance needs and only the rest waits at the desk. The debt of a guest who left is settled once nothing is owed
+  - The dialog warns not to correct a record when the guest did get the money and still owes something: the correction would remove real debt
+  - Checks: backend 2011 of 2011, one audit, a review on another model, three testers for each repository, and three end to end runs with a running backend (one in a real browser)
 - The owner's decisions on Phase 2e (Spec 11 decisions 6 to 11, AC-33 to AC-40, 2026-12-30). Backend gtnmnty/Esplenin_backend#92, gtnmnty/Esplenin_backend#93 and gtnmnty/Esplenin_backend#94, frontend gtnmnty/Esplenin_frontend#67. Release gtnmnty/Esplenin_backend#94 and gtnmnty/Esplenin_frontend#67 together: the new request fields are required. No migration:
   - Reschedule, Modify and Correct email say what staff saw, and are refused when another desk was faster. A change that loses the room is refused until staff saw the warning. A Modify to a later check-in date needs a reason
   - A bill that grows keeps the money of refunds that wait at the desk, newest first, and a booking with money due is never shown as `PAID`. A failed card refund goes back only as far as the hotel holds more than the bill, before check-out too
@@ -336,7 +340,9 @@ Update this file after every meaningful implementation change.
   - Edits of the project documentation, which need the owner's go, not done yet: S02 gains the "booking changed" email under item 11 and an item for correcting the guest's email of a staff booking. The owner picks the number
   - Eight questions found while building were decided by the owner (2026-12-30): decisions 6 to 11 of Spec 11, plus two that needed nothing built (the number of guests can change at the limit, and an undone check-in keeps the longer stay). Built (see Completed)
   - Before going live, ask an accountant whether the booked amount of a nightly tax may be charged on added nights after a raise (Spec 11 decision 11)
-  - A "returned" refund record that is corrected while the guest owes money waits to be returned again (Spec 09 AC-18), so the desk owes and is owed the same amount, and a guest who must pay in full cannot check out until the bill changes again. No money is lost. Proposed: cancel it as far as the balance needs, as decision 9 does for a grown bill. Owner
+  - A corrected "returned" refund while the guest owes money: decided by the owner (2026-12-31, Spec 11 decision 12), it pays the bill first. Built (see Completed)
+  - Small wording gap, there before: when a payment is corrected, waiting refunds of other payments that are canceled for it show as "corrected. This record does not count." Nobody corrected them. Fix: cancel them without the reason, as a corrected refund does
+  - Known limit: a failed card refund without a Stripe id that turns out to be paid at Stripe can leave money due while a desk refund waits. No money is lost; any later charge, change or correction clears it. If it is ever seen, call `keepFromWaitingRefunds` after `RefundService.settle`
   - A card refund of a shortened stay fails at Stripe, and then one night is added back: the server sends what is still too much to the card again by itself, although a refund of that payment has failed already. The totals add up. Keep it, or leave the rest for staff to return by hand? Owner
   - Nightly taxes, when staff can edit tax rules (no page or endpoint does today): two booked lines of one code pay both for an added night when their rules were deleted or made to overlap. Fix in `PriceCalculator.change` before tax rules can be edited
   - Assumed in the spec, not asked one by one: see its Assumptions
