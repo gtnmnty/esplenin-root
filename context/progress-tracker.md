@@ -310,6 +310,8 @@ Update this file after every meaningful implementation change.
 - Phase 2d (Spec 10, 2026-12-29), none blocks the build:
   - For part 3: `payChoices` in `frontend/features/booking/stay.ts` still offers a down payment of 0 (a free room type), and the server refuses it with 409. Hide it at 0 on `/book` and in the new dialog
   - Staff cannot correct a guest's email. A wrong address means cancel and enter again. Decide with 2e Changes: it is a scope change, and lets an employee send a private link to an address of their choice
+  - Cancelling a booking does not end its links (audit of part 2, 2026-12-30): a link sent to a wrong address still opens the cancelled booking until 30 days after check-out. The page shows the stay and the money, no name, email or phone. Decide with the point above
+  - The resend has no limit, as decided. The email job sends about 40 emails a minute for all branches, so repeated resends delay confirmations and bills at every branch; booking codes, history codes and password resets go first. Check the mail provider's sending limit before production
   - A walk-in after midnight cannot book the night that just ended: check-in starts from today's date in the branch. Decide before production
   - Assumed in the spec, not asked one by one: see its Assumptions
 - Phase 2c (Spec 09, 2026-12-29), none blocks the build:
@@ -398,6 +400,7 @@ Things that must be true before a real guest uses the site. The privacy text (`d
   - Delete expired `refresh_tokens`, `verification_tokens` and `guest_tokens`; `checkout_intents` (1 hour after completion, 24 hours after creation if never completed; the privacy text promises this clean-up runs hourly); `room_type_inventory` 30 days after the stay date; `notifications` and `email_outbox` after 90 days; `data_requests` after 3 years
   - Set `processed_webhook_events.payload` to null after 30 days
   - After the legal period (5 years), anonymize the guest name, email and phone on reservations, payments, invoices, folio charges, approval requests and outstanding balances, clear review comments, and anonymize the reservation's audit rows
+  - Anonymizing a guest must also revoke the `MANAGE` tokens of the booking and stop its waiting `BOOKING_LINK` and `BOOKING_CONFIRMED` emails, under the lock of the reservation. Today only new resends are refused (audit of Spec 10 part 2, 2026-12-30)
   - It connects as the `retention_job` database role, the only role the triggers let update append-only audit rows. V1 creates the role without a password and without `LOGIN`; giving it a login and grants is an operations step outside the migration, not done yet
   - Other `audit_logs` rows are archived after 1 year, and logs are deleted by Loki (7 and 30 days). Both depend on the logging stack, not on this job
 - **Database backups**: not built. Hourly, kept up to 7 days, with one restore tested. Depends on the staging and production setup (Phase 0 Part 5, deferred)
