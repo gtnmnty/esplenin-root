@@ -113,3 +113,5 @@ Schema lives in `hotel_schema_v4.1.md` (39 tables), written to follow v0.3 plus 
 16. A failed card refund is settled once: sent again while Stripe itself has failed none, or recorded as returned by cash or bank transfer. Stripe is asked first, so money already returned or a disputed payment is refused
 17. After check-out, a record of a failed card refund returns at most what is still due, and only the amount staff confirmed (Spec 09 AC-29)
 18. Room types of an inactive theme are hidden and cannot be booked. Existing bookings keep their names
+19. A changed stay (reschedule, modify, extend, early check-out) is priced and saved through one path (`reservations/StayChangeService`): kept nights keep their rate, added nights cost today's price, the booked taxes apply. The save takes the amounts staff saw and refuses others (Spec 11)
+20. Only a Supervisor or higher corrects the email of a booking, and only of an open walk-in or phone booking. Every earlier manage link ends at once, and the old address is told (Spec 11 decision 5)

@@ -1,6 +1,6 @@
 # Spec 11 — Changes (Phase 2e)
 
-Status: Ratified
+Status: Implemented, except one point of AC-27 (see Open decisions)
 Scope items: 24 (early checkout was built in 2b), 25, 41; a new "booking changed" email under 11; a new item, correct the guest's email of a staff booking
 Date: 2026-12-30
 
@@ -137,9 +137,9 @@ Not asked one by one in the session.
 ## Open decisions
 
 - The S02 edits in the project documentation (the new email under 11, the new scope item) and their numbers. Owner.
-- `code-standards.md` needs the sentence for the audit exception of decision 5 (masked addresses). Owner said yes in the session; the edit is still to do.
+- AC-27: at the limit a Receptionist can still change the number of guests in Modify, because the server limits date changes only. Owner: accept it, or disable the whole form.
 - Oversold nights (Spec 04 audit, A-1): releasing the nights of a change on an oversold night can still put a room on sale that does not exist. Not solved here. Owner.
-- The manage view's separate reads (audit item L-3 in the tracker) were said to need `REPEATABLE READ` once staff change dates. The builder checks it in Part 1.
+- The manage view's separate reads (audit item L-3 in the tracker) were said to need `REPEATABLE READ` once staff change dates. Done in Part 1: both views read one snapshot.
 - A closed Stripe payment can come back once after staff change a balance (tracker, Phase 1d). Known and accepted so far. Owner.
 
 ## How to build it
