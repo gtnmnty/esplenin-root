@@ -219,9 +219,9 @@ Booking details gain `goodwillMinor`, `goodwillMaxMinor` and `approvalRequests`,
 
 Merge the backend first.
 
-- [ ] Part 1, requests and goodwill refunds (backend)
-  - [ ] `V7`, `ApprovalService`, its controller, the notices, the audit entries and the guest email (satisfies AC-1 to AC-7, AC-11 to AC-16, AC-18)
-  - [ ] The kept amount in one place, used wherever the bill is compared with money held (satisfies AC-8, AC-9, AC-10, AC-17)
+- [x] Part 1, requests and goodwill refunds (backend)
+  - [x] `V7`, `ApprovalService`, its controller, the notices, the audit entries and the guest email (satisfies AC-1 to AC-7, AC-11 to AC-16, AC-18)
+  - [x] The kept amount in one place, used wherever the bill is compared with money held (satisfies AC-8, AC-9, AC-10, AC-17)
 - [ ] Part 2, room-type change (backend)
   - [ ] Rooms, preview, request and approval (satisfies AC-19 to AC-27)
 - [ ] Part 3, Approvals page and goodwill (frontend)
