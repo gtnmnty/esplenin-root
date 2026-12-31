@@ -46,13 +46,14 @@ Terms the owner confirmed on 2026-12-31. Each part still gets its own session.
 
 ## Decisions made
 
-All by the owner on 2026-12-31, in the `/architect` session.
+All by the owner on 2026-12-31, in the `/architect` session. Decision 6 and the clearer AC-4, 12, 14, 19 and 20 come from the check of this spec by a fresh session on the same day.
 
 1. **Phase 3 has five parts**, as in the table above.
 2. **The email of a deactivated account stays used up.** Reason: Suspend covers people who may return, a typing mistake can be corrected while the account is Pending, and it needs no migration. Cost: someone deactivated by mistake, or hired again later, needs another address.
 3. **A change of role or branch ends all sessions of that person.** Reason: an open page would otherwise keep the old menu and the old branch's bookings on screen. Cost: what they were typing is lost.
 4. **The Profile window of S04 waits for Phase 5**, with themes and languages. Reason: a manager can correct a name or phone, and "Forgot password" changes a password. Changing a password while signed in needs its own rules.
 5. **An invitation can be resent once a minute for each account.** Reason: the schema names a resend cooldown without a value, and guest emails share the daily limit of the mail provider.
+6. **For a Super Admin, the "Staff" page of a branch works like "Users", limited to that branch.** Reason: the list shows the branch's Managers, and the dialogs of a Manager's "Staff" page cannot edit them. One component and one set of rules serve both pages.
 
 ## Where every value comes from
 
@@ -77,7 +78,7 @@ All by the owner on 2026-12-31, in the `/architect` session.
 - AC-1: A Manager sees only accounts within reach. A Super Admin sees everyone, or one branch including its Managers. Receptionist and Supervisor get 403, signed out gets 401.
 - AC-2: The list searches by name or email, filters by role, and has a stable order. Search text travels in the request body, never in a URL.
 - AC-3: Any action on an account outside a Manager's reach gets 404, and nothing changes.
-- AC-4: Nobody can act on their own account: 403 `OWN_ACCOUNT`. If two Super Admins suspend each other at the same moment, only one succeeds, so one always stays active.
+- AC-4: Nobody can act on their own account: 403 `OWN_ACCOUNT`. This is checked before AC-3, because a Manager's own account is outside their reach. If two Super Admins suspend each other at the same moment, only one succeeds, so one always stays active; the other gets 401, because their session has ended. This last case is built and tested in Part 2, with Suspend.
 - AC-5: An invitation creates a `PENDING` account and queues one email with a 48-hour link. The person cannot sign in until they set a password.
 - AC-6: A Manager can invite only Receptionists and Supervisors; another role gets 403. A Super Admin invites any role. A Super Admin account has no branch, and every other role needs an active one; otherwise 400.
 - AC-7: An address that has an account in any status gets 409 `EMAIL_ALREADY_USED`, in upper or lower case. The answer does not say where or in which status. Two invitations at once give one account and one 409.
@@ -88,22 +89,22 @@ All by the owner on 2026-12-31, in the `/architect` session.
 
 - AC-10: Name and phone can change in every status except Deactivated. These changes end no session.
 - AC-11: The email can change only while the account is Pending. The old link stops and a new one goes to the new address at once, without the cooldown of AC-9. In any other status the answer is 409 `ACCOUNT_CHANGED`, and an address already in use gets 409 `EMAIL_ALREADY_USED`.
-- AC-12: A Manager changes roles only between Receptionist and Supervisor; another role gets 403. A Super Admin can change any role and branch, within the rules of AC-6.
+- AC-12: A Manager changes roles only between Receptionist and Supervisor; another role gets 403. A Super Admin can change any role and branch, within the rules of AC-6. Role and branch can change in every status except Deactivated; any edit of a Deactivated account gets 409 `ACCOUNT_CHANGED`.
 - AC-13: A change of role or branch ends every session of that person. The new access applies from the next request.
-- AC-14: Edit sends the values the manager saw. If another person changed them since, the answer is 409 `ACCOUNT_CHANGED` and nothing is saved. A sign-in in between does not count as a change.
+- AC-14: Edit sends the values the manager saw. If another person changed them since, the answer is 409 `ACCOUNT_CHANGED` and nothing is saved. A sign-in in between does not count as a change. An edit that changes nothing succeeds, ends no session and writes no audit entry.
 - AC-15: Suspend works on Active accounts. It ends all sessions and any live reset link. Signing in with the right password then gets `ACCOUNT_NOT_ACTIVE`.
 - AC-16: Reactivate works on Suspended accounts. The old password works again, but ended sessions and links stay ended. A sign-in lock that is still running also stays.
 - AC-17: Deactivate works on every other status and is final. It ends sessions, links and waiting emails.
 - AC-18: Suspend, Reactivate or Deactivate in a status it does not work on gets 409 `ACCOUNT_CHANGED`, and nothing changes.
-- AC-19: A session refresh at the same moment as any of these actions leaves no live session, and neither request gets a 500.
+- AC-19: A session refresh at the same moment as an action that ends sessions, or as a password reset, leaves no live session: none works after a role or branch change or a reset, and none comes back after Reactivate. Neither request gets a 500.
 
 ### Parts 1 and 2, audit
 
-- AC-20: Every action writes one audit entry with the old and new role, branch or status. A change of name or phone names the field, not the value. Email addresses are masked; links and tokens never appear.
+- AC-20: Every action that changes something writes one audit entry with the old and new role, branch or status. An edit writes one entry for all its changes: `EMPLOYEE_ROLE_CHANGED` if the role changed, otherwise `EMPLOYEE_UPDATED`. A change of name or phone names the field, not the value. Email addresses are masked; links and tokens never appear.
 
 ### Part 3, pages (frontend)
 
-- AC-21: "Staff" and "Users" show real data without the "Sample data" label. "Users" has the role filter and the branch of each person.
+- AC-21: "Staff" and "Users" show real data without the "Sample data" label. "Users" has the role filter and the branch of each person. For a Super Admin, the "Staff" page of a branch has the same columns, filter, roles and dialogs, shows only that branch, and fills it in for an invitation.
 - AC-22: Each row offers only the actions its status allows. A Super Admin's own row has them off, with the reason.
 - AC-23: The dialog for a new role or branch says that the person will be signed out. The Deactivate dialog says that it is final, that the email is used up, and to suspend people who may return.
 - AC-24: Every refusal has its own text and keeps what was typed. For the cooldown the page says when to try again. After a lost answer to an invitation it says to check the list first.
@@ -135,9 +136,10 @@ None. S02 item 46, S04, S08, S10 and S14 of the project documentation were broug
 Merge the backend first.
 
 1. **Part 1, list and invite.** `StaffAccountController` under `/api/v1/staff/employees` and `StaffAccountService` in `auth/`. Search as `POST /search`, as for reservations. Reuse the invitation link code of `PasswordService`. Map a clash on `employees_email_lower_key` to `EMAIL_ALREADY_USED`. Three new error codes: `OWN_ACCOUNT`, `EMAIL_ALREADY_USED`, `ACCOUNT_CHANGED`. Tests.
-2. **Part 2, edit and status.** Each action locks the acting and the target account in id order, then checks the actor's status, role and branch again. Lock the target before reading the newest token, so the cooldown holds for two requests at once.
+2. **Part 2, edit and status.** Each action locks the acting and the target account in id order, then checks the actor's status, role and branch again. If any of them changed, the actor's sessions have ended, so the answer is 401. Lock the target before reading the newest token, so the cooldown holds for two requests at once.
    - Compare the values the manager saw, not `version`: every sign-in raises `version`.
-   - `SessionService.refresh` must lock the employee before the token. Today it locks the token first and its insert then needs the employee row, so it can deadlock with an action that ends sessions. A password reset has the same gap. Read in the code, not reproduced: write the failing test first.
-3. **Part 3, pages.** Connect `features/manager/sections/staff.tsx` for both pages, add Reactivate and the phone field to Edit, and add mocked browser specs. The name limit there is 100 today; use 150.
+   - `SessionService.refresh` must lock the employee before the token. Today it locks only the token. Hibernate locks rows with `FOR NO KEY UPDATE`, which does not stop the insert of a new token for that employee. So an action can wait for the old token, end only the sessions it could already see, and leave the new one live. A password reset has the same gap today, and the same fix closes it.
+   - Read in the code, not reproduced: write the failing test first. It must look for a session that is still live, not for a deadlock.
+3. **Part 3, pages.** Connect `features/manager/sections/staff.tsx` for both pages (`ManagerSection` ignores its `admin` flag for "Staff" today; decision 6 needs it), add Reactivate and the phone field to Edit, and add mocked browser specs. The name limit there is 100 today; use 150.
 
-This spec decides who gets access. A check by a fresh session for undecided values is worth it before the build.
+A fresh session checked this spec against the code, the schema and S04 on 2026-12-31. Its findings are included above.
