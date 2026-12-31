@@ -36,6 +36,7 @@ Terms the owner confirmed on 2026-12-31. Each part still gets its own session.
 - **Room-type change** (3b): moving a guest to a room of another type, up or down, always with an approved request. For a guest in house and for an Approved booking before check-in.
 - **Mark as paid** (3c): opens the existing Record payment dialog. The debt settles itself when the money covers it. Only a write-off closes a debt without money.
 - **Room block** (3d): one room is off sale from the first blocked night until the end date, and can be used again on the end date. Pending bookings count when overbooking is checked.
+- **Closing a branch** (Phase 4, or another part of Phase 3 if it is built there), an acceptance criterion of that feature: moving a person and closing a branch must both lock the branch row, and the move must check that the branch is still open after it has the lock. A test runs both at the same moment (TC-055-04). Inviting a person needs the same lock and check.
 
 ## Language we agreed on
 

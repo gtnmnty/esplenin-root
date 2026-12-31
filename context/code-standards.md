@@ -15,6 +15,7 @@ Source: Esplenin Hotel Project Documentation v0.4 (S05 to S13). Where this file 
 - Layering: controller → service → repository. Controllers stay thin; business rules live in services
 - Map entities to DTOs with MapStruct. Never return JPA entities from an API
 - Validate input at the edge with Hibernate Validator. Never trust the client for prices, taxes, totals or refund amounts
+- Every text field of a request carries `@StorableText` and `@MaxCharacters`, or a pattern that is stricter. `StorableTextTests` fails for a field without the first
 - Database access only through JPA with parameters. No string-built SQL
 - All errors go through one exception handler and use RFC 7807 problem details with a stable error code
 - Enforce role and branch with method-level security on every endpoint. Check ownership before any mutation
