@@ -163,7 +163,7 @@ Not asked one by one in the session.
 ## Open decisions
 
 - The S02 edits: done (owner, 2026-12-31). Item 11 has the new email, and correcting the email is item 63.
-- Oversold nights (Spec 04 audit, A-1): releasing the nights of a change on an oversold night can still put a room on sale that does not exist. Not solved here. Owner.
+- Oversold nights (Spec 04 audit, A-1): decided by the owner (2026-12-27, see the Phase 2a decisions in the tracker). Giving a night back recounts its open rooms in the same transaction, so no room that does not exist goes on sale. Not built yet: it comes with Scope 47, and before that only a manual database change can oversell a night.
 - The manage view's separate reads (audit item L-3 in the tracker) were said to need `REPEATABLE READ` once staff change dates. Done in Part 1: both views read one snapshot.
 - A closed Stripe payment can come back once after staff change a balance (tracker, Phase 1d). Known and accepted so far. Owner.
 
