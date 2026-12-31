@@ -48,7 +48,7 @@ Guest (no account), Receptionist (`RECEPTIONIST`), Supervisor (`SUPERVISOR`), Br
 ## Scope
 
 ### In Scope
-- The 62 numbered scope items in S02 of the full document
+- The 63 numbered scope items in S02 of the full document
 - Languages: English, French, Japanese, Chinese. Prices in each branch's currency (no conversion)
 - Card payments via Stripe (test mode); cash, bank transfer and external card recorded by staff
 

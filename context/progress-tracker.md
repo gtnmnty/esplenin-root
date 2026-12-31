@@ -12,6 +12,10 @@ Update this file after every meaningful implementation change.
 
 ## Completed
 
+- A card that Stripe failed to refund is not tried again (Spec 11 decision 13, AC-42, 2026-12-31). Backend gtnmnty/Esplenin_backend#96, frontend gtnmnty/Esplenin_frontend#69. No migration, no change of the API:
+  - Once Stripe itself has failed a refund of a card payment, no change, check-out, void or cancellation sends another one to that card. Staff return the money and record it on the reservation, and the failed refund is settled. Refund rows are never deleted
+  - The desk dialogs, the cancel dialog of the guest and the closing emails say that the money goes back by hand, and no longer that it was paid at the desk
+  - Checks: backend 2015 tests (six older ones expected the second try and were corrected), the desk and manage browser specs of the changed texts, `pnpm lint` and `pnpm build`. Not done: a review on another model, an end to end run, and a real failed refund at Stripe
 - A corrected refund pays what the guest owes first (Spec 11 decision 12, AC-41, 2026-12-31). Backend gtnmnty/Esplenin_backend#95, frontend gtnmnty/Esplenin_frontend#68. No migration:
   - When a Supervisor corrects a refund record that was wrongly marked as returned while the guest owes money, the refund is canceled as far as the balance needs and only the rest waits at the desk. The debt of a guest who left is settled once nothing is owed
   - The dialog warns not to correct a record when the guest did get the money and still owes something: the correction would remove real debt
@@ -337,13 +341,13 @@ Update this file after every meaningful implementation change.
 - Room type list on every page view (audit of the guest rooms, 2026-12-18, L-2): the guest dropdown reads every room type, page after page, on each homepage and `/rooms` view. Fine for ten room types (owner: leave it until the catalog grows). Then add an endpoint or a `maxGuests` field on `GET /branches`, or decide how stale a cached limit may be
 - Inactive themes (found building Phase 1a, 2026-12-13): decided by the owner (2026-12-27, Spec 08 decision 4). Their rooms are hidden and cannot be booked, at once; existing bookings stay valid. Merged (2026-12-28)
 - Phase 2e (Spec 11, 2026-12-30), none blocks the build:
-  - Edits of the project documentation, which need the owner's go, not done yet: S02 gains the "booking changed" email under item 11 and an item for correcting the guest's email of a staff booking. The owner picks the number
+  - S02 of the project documentation has both additions (owner, 2026-12-31): "booking changes" in the emails of item 11, and item 63, correct the guest email of an open walk-in or phone reservation, with a reason (Supervisor)
   - Eight questions found while building were decided by the owner (2026-12-30): decisions 6 to 11 of Spec 11, plus two that needed nothing built (the number of guests can change at the limit, and an undone check-in keeps the longer stay). Built (see Completed)
   - Before going live, ask an accountant whether the booked amount of a nightly tax may be charged on added nights after a raise (Spec 11 decision 11)
   - A corrected "returned" refund while the guest owes money: decided by the owner (2026-12-31, Spec 11 decision 12), it pays the bill first. Built (see Completed)
   - Small wording gap, there before: when a payment is corrected, waiting refunds of other payments that are canceled for it show as "corrected. This record does not count." Nobody corrected them. Fix: cancel them without the reason, as a corrected refund does
   - Known limit: a failed card refund without a Stripe id that turns out to be paid at Stripe can leave money due while a desk refund waits. No money is lost; any later charge, change or correction clears it. If it is ever seen, call `keepFromWaitingRefunds` after `RefundService.settle`
-  - A card refund of a shortened stay fails at Stripe, and then one night is added back: the server sends what is still too much to the card again by itself, although a refund of that payment has failed already. The totals add up. Keep it, or leave the rest for staff to return by hand? Owner
+  - A second try after a card refund failed at Stripe: decided by the owner (2026-12-31, Spec 11 decision 13), the desk returns the rest by hand. Built (see Completed)
   - Nightly taxes, when staff can edit tax rules (no page or endpoint does today): two booked lines of one code pay both for an added night when their rules were deleted or made to overlap. Fix in `PriceCalculator.change` before tax rules can be edited
   - Assumed in the spec, not asked one by one: see its Assumptions
 - Phase 2d (Spec 10, 2026-12-29), none blocks the build:

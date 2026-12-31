@@ -1,7 +1,7 @@
 # Spec 11 — Changes (Phase 2e)
 
 Status: Implemented
-Scope items: 24 (early checkout was built in 2b), 25, 41; a new "booking changed" email under 11; a new item, correct the guest's email of a staff booking
+Scope items: 24 (early checkout was built in 2b), 25, 41; a new "booking changed" email under 11; 63, correct the guest email of a staff booking
 Date: 2026-12-30
 
 This is the last of five Phase 2 parts: 2a queue and rooms, 2b stay, 2c desk money, 2d staff bookings, 2e changes.
@@ -50,6 +50,7 @@ Decided by the owner on 2026-12-30 as well, after the five parts were merged:
 10. **A failed card refund is limited before check-out too.** It is recorded by hand or sent again only as far as the hotel holds more than the bill (Spec 09 AC-29 had this after check-out). A cancelled booking or a no-show has no bill, so all of it goes back. Reason: a longer stay may have used the money since.
 11. **The booked tax on an added night.** When a nightly tax rule has ended and a rule with the same code replaced it, an added night pays the amount of the booking. When nothing replaced it, the night pays no such tax. Reason: decision 1. Before going live, an accountant must confirm that the booked amount may be charged after a raise.
 12. **A corrected refund pays what the guest owes first.** When a record of a returned desk refund is corrected and the guest owes money, that money pays the bill, as in decision 9. Only the rest waits to be returned (owner, 2026-12-31). Reason: the money never left the desk, so the desk would owe and be owed the same amount, and a guest who must pay in full could not check out. Example: a night that Ana paid in cash was marked as returned by mistake, and she then owes 1 night. A Supervisor corrects the record: nothing is owed and nothing waits.
+13. **A card that Stripe failed to refund is not tried again.** Once Stripe itself has failed a refund of a card payment, no later automatic refund goes to that card: the desk returns the money by cash or bank transfer and records it (owner, 2026-12-31). A refund that Stripe refused to create is still tried again, as for "Refund again". Reason: Spec 08 decision 1 says the same for the button, and a second try to a closed card only makes the guest wait. Example: Ana paid 3 nights by card and cuts the stay to 1 night, and the refund of 2 nights fails at Stripe. She takes a night back: the desk returns 1 night, and nothing more is sent to the card.
 
 A check-in that is undone after an extension keeps the longer stay, and this does not count as a date change.
 
@@ -74,7 +75,7 @@ A check-in that is undone after an extension keeps the longer stay, and this doe
 | Reason, new dates, guests, new email | Typed by staff, validated on the server | Decided |
 | Email language | `reservations.guest_locale` | Decided |
 | Masked addresses in the audit | Computed from the old and the new email | Decided |
-| S02 numbers of the two new scope items | Owner, in the project documentation | Open |
+| S02 numbers of the two new scope items | 11 (the email) and 63 (correct the email), owner, 2026-12-31 | Decided |
 
 ## Acceptance criteria
 
@@ -126,7 +127,7 @@ All endpoints are under `/api/v1/staff/reservations`.
 - AC-30: "Correct email" is offered only to a Supervisor or higher and only on an open staff booking. It has the address and a required reason.
 - AC-31: All new texts are in `messages/en/staff.json`. No color is hard-coded. `pnpm lint` and `pnpm build` pass. The mocked `desk-*` specs cover AC-25 to AC-30.
 
-### After the merge (decisions 6 to 12)
+### After the merge (decisions 6 to 13)
 
 - AC-33: `POST /{id}/reschedule` and `/{id}/modify` take `seen`: the old check-in date, check-out date and number of guests, and `roomReleased` of the preview. A missing one is 400. Another stay than the booking has is 409 `BOOKING_CHANGED`, and nothing changes. Of two desks that save at the same moment, one succeeds.
 - AC-34: A change that releases the room while `seen.roomReleased` is false is 409 `ROOM_TAKEN`, and nothing changes. The dialog then shows the preview again with the warning, and saving works.
@@ -137,6 +138,7 @@ All endpoints are under `/api/v1/staff/reservations`.
 - AC-39: On an open booking a failed card refund is recorded only for what the hotel holds above the bill, and "Refund again" is offered only when that is all of it. When nothing is above the bill, both are refused with 409 `REFUND_NOT_REPEATABLE`. On a cancelled booking or a no-show all of it can be returned.
 - AC-40: An added night outside the dates of the booked nightly tax rule pays the booked amount when a rule with the same code of the same branch covers the night, and nothing otherwise. A stay booked across a raise has a line for each rule; such a night pays one of them, the latest. The night keeps this tax when the stay is changed again.
 - AC-41: When a refund record is corrected and the booking has a balance, waiting desk refunds, the corrected one included, become `CANCELED` as in AC-37, and the rest waits. The answer shows the balance after this. The correction is audited as `REFUND_CORRECTED` and each canceled refund as `REFUND_CANCELED`. The debt of a guest who has checked out is settled once nothing is owed. With no balance, and for a cancelled or no-show booking, the whole refund waits again.
+- AC-42: On a payment with a refund that Stripe itself failed (a failed row with a Stripe refund id), no change, check-out, void, cancellation or no-show sends a new card refund. The money counts as returned at the desk: the previews, `heldDeskMinor`, the `REFUND_TO_RECORD` notice and the emails say so. The open failed refund covers it, for the part that is due. When more goes back than the open failed refunds cover, the rest is saved as a failed refund that was never sent (`not_sent`), so the desk can record it too. Money of another card payment still goes back to its card.
 
 ### All parts
 
@@ -160,7 +162,7 @@ Not asked one by one in the session.
 
 ## Open decisions
 
-- The S02 edits in the project documentation (the new email under 11, the new scope item) and their numbers. Owner.
+- The S02 edits: done (owner, 2026-12-31). Item 11 has the new email, and correcting the email is item 63.
 - Oversold nights (Spec 04 audit, A-1): releasing the nights of a change on an oversold night can still put a room on sale that does not exist. Not solved here. Owner.
 - The manage view's separate reads (audit item L-3 in the tracker) were said to need `REPEATABLE READ` once staff change dates. Done in Part 1: both views read one snapshot.
 - A closed Stripe payment can come back once after staff change a balance (tracker, Phase 1d). Known and accepted so far. Owner.
