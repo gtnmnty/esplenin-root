@@ -24,3 +24,6 @@ memory.md
 
 # Local design mockups
 /design/
+
+# Worktrees that /build makes
+.claude/worktrees/
