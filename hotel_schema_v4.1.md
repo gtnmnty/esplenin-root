@@ -40,6 +40,7 @@ A review of v4.0 found contradictions and missing constraints. Nothing has been 
 - `V4` (Spec 08, 2026-12-28): a 6 digit code opens the booking history. `guest_tokens.history_link_id`, purpose `HISTORY_CODE`, several live history links per address.
 - `V5` (Spec 07, approved 2026-12-28): `no_double_assignment` no longer counts a booking whose guest has checked out.
 - `V6` (Spec 09, approved 2026-12-29): `folio_charges.tax_lines` and `folio_charges.idempotency_key`, and the notification type `REFUND_RETURNED_TWICE`.
+- `V7` (Spec 13, approved 2027-01-01, not built yet): the notification type `APPROVAL_DECIDED`.
 
 **What changed (compared with v3.1)**
 
@@ -51,7 +52,7 @@ This version follows the project documentation v0.3. Nothing has been created in
 - No cancellation fee, no free-cancellation window and no fee waivers. Cancelling before check-in and every no-show are refunded in full, automatically, with no approver. The no-show notice columns (`guest_notified_*`) and the refund eligibility rule are gone.
 - A `PENDING` reservation is cancelled automatically when its check-in date ends (code `PENDING_EXPIRED`) and anything paid is refunded. The daily overdue notification is gone. One job, every 15 minutes, handles both no-shows and expired `PENDING` reservations.
 - Guests cannot change dates or guest counts. Staff can. `reschedule_count` is now `date_change_count` and counts every staff date change. A Receptionist gets 2 per reservation. Further changes need a Supervisor or higher, with a reason (not enforced by a database CHECK).
-- `required_payment_minor` is set at booking and never recalculated. The balance is always worked out as total plus charges minus net paid.
+- `required_payment_minor` is set at booking and never recalculated. The balance is always worked out as total plus charges, minus approved goodwill, minus net paid (Spec 13).
 - Money flow for early checkout, extension, shortening, reschedule and room-type change is defined in section 7.
 - Payments: new method `CARD_EXTERNAL` (a record of a card payment taken on a separate terminal). A reference is required for bank transfers and external cards. Receipts are private files: `proof_url` is replaced by `proof_public_id`. Refunds carry a `refund_reason` code.
 - Three new tables: `checkout_intents` (booking details saved before payment; only the intent id goes to Stripe), `guest_tokens` (manage links, history links, history sessions, privacy verification links, 6-digit email codes) and `approval_requests` (goodwill refunds and room-type changes). Manage links moved from `reservations.manage_token_hash` to `guest_tokens`. 38 tables.
@@ -755,7 +756,7 @@ A booking. The guest books without an account. Every reservation starts as `PEND
 | `tax_minor` | bigint | Yes | Sum of every `reservation_tax_lines.tax_minor`, inclusive and added. For reporting. |
 | `total_minor` | bigint | Yes | What the guest owes for the room: `subtotal_minor` plus the tax lines that are not inclusive. |
 | `payment_option` | varchar(20) | Yes | `PaymentOption`. Default `FULL_PAYMENT`. Chosen at booking. |
-| `required_payment_minor` | bigint | Yes | Default 0. Amount due up front: the full total, the down payment, or 0 for pay after checkout. Set when the booking is made and never recalculated. It never decides approval. The balance is always worked out as `total_minor` + extra charges - net paid. |
+| `required_payment_minor` | bigint | Yes | Default 0. Amount due up front: the full total, the down payment, or 0 for pay after checkout. Set when the booking is made and never recalculated. It never decides approval. The balance is always worked out as `total_minor` + extra charges - approved goodwill - net paid (see "Down payments and pay after checkout"). |
 | `approved_at` | timestamptz | No | When a room was assigned and the reservation became `APPROVED`. Cleared if it goes back to `PENDING`. |
 | `approved_by_id` | uuid | No | FK to `employees`. The employee who assigned the room. |
 | `no_show_cutoff_at` | timestamptz | No | The moment the reservation becomes `NO_SHOW` if the guest has not checked in: the end of `check_in_date` in the branch timezone. Set on approval and recalculated whenever `check_in_date` changes. Null while `PENDING`. |
@@ -1521,7 +1522,7 @@ RETURNING attempts;
 
 #### 37. approval_requests
 
-Things a Supervisor or higher must approve: a goodwill refund (a refund outside the automatic rules) or a change of a reservation's room to a different room type. Automatic refunds never appear here. A request is created as `PENDING`. On approval the system carries it out in the same transaction (for a refund, it creates the `REFUND` payment rows with `approval_request_id` and `approved_by_id`).
+Things a Supervisor or higher must approve: a goodwill refund (a refund outside the automatic rules) or a change of a reservation's room to a different room type. Automatic refunds never appear here. A request is created as `PENDING`. On approval the system carries it out in the same transaction (for a refund, it creates the `REFUND` payment rows for what goes back, with `approval_request_id` and `approved_by_id`).
 
 | Column | Type | Req | Purpose and rules |
 | --- | --- | --- | --- |
@@ -1534,7 +1535,7 @@ Things a Supervisor or higher must approve: a goodwill refund (a refund outside 
 | `currency` | char(3) | Yes | Same as the reservation. |
 | `target_room_id` | uuid | No | FK to `rooms`. For a room-type change: the specific room of the new type the guest moves to. Null for a refund. |
 | `reason` | varchar(255) | Yes | Why the request was made. |
-| `needs_manager` | boolean | Yes | Default false. True when a refund is above the branch's `supervisor_refund_limit_minor`, so a Branch Manager or Super Admin must decide. |
+| `needs_manager` | boolean | Yes | Default false. True when a refund, with the goodwill already approved for the reservation, is above the branch's `supervisor_refund_limit_minor`, so a Branch Manager or Super Admin must decide. |
 | `requested_by_id` | uuid | Yes | FK to `employees`. |
 | `decided_by_id` | uuid | No | FK to `employees`. Who approved or rejected it. |
 | `decided_at` | timestamptz | No | When it was decided. |
@@ -1713,13 +1714,14 @@ WHERE room_type_id = :roomTypeId AND stay_date = :night AND booked_rooms < total
 4. Recalculate `reservation_tax_lines`, `subtotal_minor`, `tax_minor` and `total_minor`. Do not touch `required_payment_minor`.
 5. Write one `audit_logs` row, action `RESERVATION_MODIFIED`, `entity_type = 'RESERVATION'`. `before_data` and `after_data` hold the check-in and check-out dates, adults, children, `total_minor` and the price difference. The reservation row always shows the current values; the history lives in `audit_logs`.
 6. **Money flow.** After the change: difference = net paid - (`total_minor` + non-voided folio charges with their tax).
+   - Approved goodwill counts as a lower bill here (Spec 13): the amount in brackets less the approved goodwill, never below 0.
    - Positive: the guest overpaid. Create an automatic refund (rule above), `refund_reason` `EARLY_CHECKOUT` for an early checkout, otherwise `BOOKING_MODIFIED` (or `BOOKING_RESCHEDULED` for a reschedule).
-   - Negative: the guest owes the difference. It becomes part of the balance (`total_minor` + charges - net paid). A guest who paid a down payment pays only the difference. For a pay-after-checkout guest at check-out it becomes an outstanding balance.
+   - Negative: the guest owes the difference. It becomes part of the balance (`total_minor` + charges - approved goodwill - net paid). A guest who paid a down payment pays only the difference. For a pay-after-checkout guest at check-out it becomes an outstanding balance.
    - Zero: nothing to do.
 7. **Early checkout.** Nights stayed = `check_out_date` (the departure date) minus `check_in_date`, at least 1. Set `check_out_date` to the departure date, which frees the unused nights, and apply the money flow.
 8. If the assigned room is not free on the new dates, a date change before check-in clears `room_id`, `approved_at`, `approved_by_id` and `no_show_cutoff_at` and sets the reservation back to `PENDING`, and the front desk is told to assign a new room. An in-house extension is refused instead.
 9. Whenever `check_in_date` changes, recalculate `no_show_cutoff_at`.
-10. **Room-type change.** Moving a guest to a room of a different room type needs an approved `approval_requests` row (`ROOM_TYPE_CHANGE`, with `target_room_id`). On approval, in one transaction: release the old type's nights, claim the new type's nights (stop if any is full), set `room_type_id` and `room_id`, rebuild `reservation_nights` and tax lines at the new type's price, then apply the money flow. A transfer to another room of the same type is a normal room transfer (see "Room status and cleaning"). It needs no approval.
+10. **Room-type change.** Moving a guest to a room of a different room type needs an approved `approval_requests` row (`ROOM_TYPE_CHANGE`, with `target_room_id`). On approval, in one transaction: release the old type's nights, claim the new type's nights (stop if any is full), set `room_type_id` and `room_id`, rebuild `reservation_nights` and tax lines at the new type's price, then apply the money flow. Before check-in this covers all nights. For a guest in house it covers the nights from tonight on (Spec 13): nights already slept keep their price and stay sold from the old type. A transfer to another room of the same type is a normal room transfer (see "Room status and cleaning"). It needs no approval.
 11. Every other reservation action (create, approve, cancel, no-show) writes its own `audit_logs` row. The guest-facing history timeline is a summary built from these entries (what happened and when, with old and new dates and amounts). It never shows IP addresses or employee ids.
 
 **Rescheduling a late arrival** (staff only)
@@ -1823,9 +1825,9 @@ ON CONFLICT (room_type_id, stay_date) DO NOTHING;
 
 **Approvals** (Supervisor and higher)
 1. Automatic refunds never need approval (see "Automatic refunds").
-2. A goodwill refund is requested with an `approval_requests` row (`GOODWILL_REFUND`) holding the amount and a reason. `needs_manager` is true when the amount is above the branch's `supervisor_refund_limit_minor`. A Supervisor can approve only when it is false; otherwise a Branch Manager or Super Admin decides. On approval, create the `REFUND` payment rows with `refund_reason = 'GOODWILL'`, `approved_by_id` and `approval_request_id`. A rejection needs remarks.
+2. A goodwill refund is requested with an `approval_requests` row (`GOODWILL_REFUND`) holding the amount and a reason. `needs_manager` is true when the goodwill already approved for the reservation plus this amount is above the branch's `supervisor_refund_limit_minor` (Spec 13). A Supervisor can approve only when it is false; otherwise a Branch Manager or Super Admin decides. On approval the amount first lowers what the guest owes. For the rest, create the `REFUND` payment rows with `refund_reason = 'GOODWILL'`, `approved_by_id` and `approval_request_id`. A rejection needs remarks.
 3. A room-type change is requested with an `approval_requests` row (`ROOM_TYPE_CHANGE`). A Supervisor or higher approves it, and the move happens as in "Changing a booking", step 10.
-4. New requests notify the Supervisors and Managers of the branch (`APPROVAL_REQUESTED`) and write an audit entry (`APPROVAL_REQUESTED`, later `APPROVAL_APPROVED` or `APPROVAL_REJECTED`).
+4. New requests notify the Supervisors and Managers of the branch (`APPROVAL_REQUESTED`) and write an audit entry (`APPROVAL_REQUESTED`, later `APPROVAL_APPROVED`, `APPROVAL_REJECTED` or `APPROVAL_CANCELED`). A decision notifies the employee who asked (`APPROVAL_DECIDED`).
 5. The employee who made a request can never decide it (`decided_by_id <> requested_by_id`). A second Supervisor or higher decides.
 
 **Down payments and pay after checkout**
@@ -1834,7 +1836,7 @@ ON CONFLICT (room_type_id, stay_date) DO NOTHING;
 3. Full and down payments are paid online by card before the reservation exists ("Creating a reservation"). For a staff-entered booking, the desk records the payment afterwards (cash, bank transfer or external card).
 4. Payment never changes `status`, and it is not needed before a room can be assigned. Every reservation waits as `PENDING` until a room is assigned.
 5. A `PAY_AFTER_CHECKOUT` reservation is created with nothing paid up front.
-6. The balance is always `total_minor` + non-voided folio charges - net paid. It is collected at the desk or online. Only `PAY_AFTER_CHECKOUT` reservations may be checked out with a balance owed.
+6. The balance is always `total_minor` + non-voided folio charges - approved goodwill (never below 0) - net paid. Approved goodwill is the sum of the `APPROVED` goodwill requests of the reservation, not of its refund rows, so a gift never becomes a debt (Spec 13). It is collected at the desk or online. Only `PAY_AFTER_CHECKOUT` reservations may be checked out with a balance owed.
 
 **Recording payments taken outside Stripe**
 1. Staff record cash, bank transfers and card payments taken on an external terminal as `payments` rows with `provider = 'MANUAL'` and `recorded_by_id`. They show as settled (`SUCCEEDED`) at once. Cash and external card are at most the balance. A bank transfer that arrived is recorded in every status; what is not owed becomes a waiting refund at once. Because of this, every balance counts a waiting refund as returned already (Spec 09).
@@ -2122,7 +2124,7 @@ Each enum is a Java `enum` stored as `varchar` with a `CHECK`, using the upper-c
 - `SYSTEM`: a scheduled job or webhook.
 
 **NotificationType** (`notifications.type`)
-- `NEW_BOOKING`, `BOOKING_CHANGED`, `BOOKING_CANCELLED`, `RESERVATION_APPROVED`, `RESERVATION_NO_SHOW`, `RESERVATION_AUTO_CANCELLED`, `REFUND_TO_RECORD`, `REFUND_FAILED`, `REFUND_RETURNED_TWICE`, `APPROVAL_REQUESTED`, `PAYMENT_ORPHAN_REFUNDED`, `PAYMENT_FAILED`, `DISPUTE_OPENED`, `DATA_REQUEST_RECEIVED`, `EMAIL_FAILED`, `LOW_AVAILABILITY`, `INVENTORY_DRIFT`, `BALANCE_OUTSTANDING`, `SYSTEM`.
+- `NEW_BOOKING`, `BOOKING_CHANGED`, `BOOKING_CANCELLED`, `RESERVATION_APPROVED`, `RESERVATION_NO_SHOW`, `RESERVATION_AUTO_CANCELLED`, `REFUND_TO_RECORD`, `REFUND_FAILED`, `REFUND_RETURNED_TWICE`, `APPROVAL_REQUESTED`, `APPROVAL_DECIDED`, `PAYMENT_ORPHAN_REFUNDED`, `PAYMENT_FAILED`, `DISPUTE_OPENED`, `DATA_REQUEST_RECEIVED`, `EMAIL_FAILED`, `LOW_AVAILABILITY`, `INVENTORY_DRIFT`, `BALANCE_OUTSTANDING`, `SYSTEM`.
 
 **EmailStatus** (`email_outbox.status`)
 - `PENDING`: waiting to be sent or retried.
@@ -2133,5 +2135,5 @@ Each enum is a Java `enum` stored as `varchar` with a `CHECK`, using the upper-c
 - `UNPAID`, `PARTIALLY_PAID`, `PAID`, `PARTIALLY_REFUNDED`, `REFUNDED`. Derived from `payments`, ignoring `DISPUTED` and `CHARGED_BACK` rows.
 
 **Audit action constants** (`audit_logs.action`, plain strings)
-- `EMPLOYEE_INVITED`, `EMPLOYEE_INVITATION_RESENT`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_UPDATED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `EMPLOYEE_REACTIVATED`, `EMPLOYEE_DEACTIVATED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ROOM_RELEASED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `CHECK_IN_UNDONE`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `REFUND_RECORDED`, `PAYMENT_CORRECTED`, `REFUND_CORRECTED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_REOPENED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `ORPHAN_PAYMENT_REFUNDED`.
+- `EMPLOYEE_INVITED`, `EMPLOYEE_INVITATION_RESENT`, `INVITATION_ACCEPTED`, `PASSWORD_RESET_COMPLETED`, `ACCOUNT_LOCKED`, `EMPLOYEE_UPDATED`, `EMPLOYEE_ROLE_CHANGED`, `EMPLOYEE_SUSPENDED`, `EMPLOYEE_REACTIVATED`, `EMPLOYEE_DEACTIVATED`, `RESERVATION_CREATED`, `RESERVATION_APPROVED`, `RESERVATION_MODIFIED`, `RESERVATION_RESCHEDULED`, `RESERVATION_CANCELLED`, `RESERVATION_MARKED_NO_SHOW`, `ROOM_ASSIGNED`, `ROOM_RELEASED`, `ID_VERIFIED`, `GUEST_CHECKED_IN`, `CHECK_IN_UNDONE`, `GUEST_CHECKED_OUT`, `PAYMENT_RECORDED`, `REFUND_ISSUED`, `REFUND_RECORDED`, `PAYMENT_CORRECTED`, `REFUND_CORRECTED`, `DISPUTE_OPENED`, `DISPUTE_CLOSED`, `FOLIO_CHARGE_ADDED`, `FOLIO_CHARGE_VOIDED`, `INVOICE_ISSUED`, `INVOICE_VOIDED`, `ROOM_BLOCK_CREATED`, `PRICE_CHANGED`, `TAX_RULE_CHANGED`, `SETTINGS_CHANGED`, `GUEST_DATA_ANONYMIZED`, `MARKETING_CONSENT_CHANGED`, `REFUND_APPROVED`, `ROOM_CLEANING_STARTED`, `ROOM_CLEANING_FINISHED`, `BALANCE_RECORDED`, `BALANCE_SETTLED`, `BALANCE_REOPENED`, `BALANCE_WRITTEN_OFF`, `REVIEW_HIDDEN`, `REVIEW_UNHIDDEN`, `BRANCH_CLOSED`, `APPROVAL_REQUESTED`, `APPROVAL_APPROVED`, `APPROVAL_REJECTED`, `APPROVAL_CANCELED`, `ORPHAN_PAYMENT_REFUNDED`.
 - `RESERVATION_MARKED_NO_SHOW` stores `auto: true` (job) or `auto: false` (employee) in `after_data`. `ROOM_CLEANING_STARTED` is written by `SYSTEM` at check-out.
