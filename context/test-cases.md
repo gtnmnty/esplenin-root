@@ -289,15 +289,20 @@ Scope items: 21, 46, 57
 | TC-021-31 | 21 | One link submitted twice at the same moment works once; the other gets `TOKEN_INVALID` | Concurrency | Must | PASSING | `PasswordFlowTests` (both requests wait on the employee row lock) |
 | TC-021-32 | 21 | Only sign-in replaces the CSRF token: later requests keep it, and the token from before sign-in is refused | Integration | Must | PASSING | `CsrfDoubleSubmitTests`. Before the fix of 2026-12-27, a POST sent beside a GET sometimes got 403 |
 | TC-021-33 | 21 | A sign-in, sign-out or account switch reaches every tab; a tab of another employee drops its data and sends nothing more; a page the browser restores shows no guest data first | E2E | Must | PASSING | Spec 08 AC-22, AC-31. `desk-follow-ups.spec.ts`; also tried by hand in several tabs |
-| TC-046-01 | 46 | Manager invites by email; account stays Pending until the password is set | Integration | Must | NOT WRITTEN |  |
+| TC-046-01 | 46 | Manager invites by email; account stays Pending until the password is set | Integration | Must | PASSING | Spec 12 AC-5. `StaffAccountTests` |
 | TC-046-02 | 46 | Opening the invitation link does not use it up; submitting the password does | Integration | Must | PASSING | `PasswordFlowTests` (invitation from the seed; a refused password leaves the link alive) |
 | TC-046-03 | 46 | Expired (48 hours), used and cancelled invitation links are refused | Integration | Must | PASSING | `PasswordFlowTests`: expired in `tc046_03`, used in `tc046_02`, replaced in `tc046_04`, unknown token in `tc046_03` |
-| TC-046-04 | 46 | Resending an invitation makes the old link stop working | Integration | Should | PASSING | `PasswordFlowTests` (seed re-run; the old waiting email is cancelled, audit L-4). Manager resend endpoint is Phase 3 |
+| TC-046-04 | 46 | Resending an invitation makes the old link stop working | Integration | Should | PASSING | `PasswordFlowTests` (seed re-run; the old waiting email is cancelled, audit L-4); `StaffAccountTests` (resend by a Manager, Spec 12 AC-8) |
 | TC-046-05 | 46 | Suspending or deactivating an account blocks sign-in and ends its sessions | Integration | Must | NOT WRITTEN | Sign-in side covered by `AuthFlowTests` (status set in the database); needs the suspend and deactivate endpoints |
-| TC-046-06 | 46 | Manager can invite only Receptionists and Supervisors of their own branch | Integration | Must | NOT WRITTEN |  |
+| TC-046-06 | 46 | Manager can invite only Receptionists and Supervisors of their own branch | Integration | Must | PASSING | Spec 12 AC-6. `StaffAccountTests` |
 | TC-046-07 | 46 | Role changes by a Manager go up to Supervisor only | Integration | Must | NOT WRITTEN |  |
 | TC-046-08 | 46 | An invitation link is refused once the account is no longer Pending (`TOKEN_INVALID`) | Integration | Must | PASSING | `PasswordFlowTests` |
-| TC-057-01 | 57 | Super Admin manages employees of every branch, including Managers and Super Admins | Integration | Must | NOT WRITTEN |  |
+| TC-046-09 | 46 | A Manager lists only the Receptionists and Supervisors of their branch; lower roles get 403, signed out gets 401 | Integration | Must | PASSING | Spec 12 AC-1. `StaffAccountTests` |
+| TC-046-10 | 46 | The staff list searches by name or email, filters by role, and shows each person on one page only | Integration | Should | PASSING | Spec 12 AC-2. `StaffAccountTests` |
+| TC-046-11 | 46 | An account outside a Manager's reach is 404 and unchanged; the own account is 403 `OWN_ACCOUNT` | Integration | Must | PASSING | Spec 12 AC-3, AC-4. `StaffAccountTests` (resend). The other actions come with Part 2 |
+| TC-046-12 | 46 | An address with an account in any status is refused with `EMAIL_ALREADY_USED`; two invitations at once give one account | Concurrency | Must | PASSING | Spec 12 AC-7. `StaffAccountTests` |
+| TC-046-13 | 46 | An invitation is resent only while the account is Pending and at most once a minute, also for two resends at once | Concurrency | Must | PASSING | Spec 12 AC-8, AC-9. `StaffAccountTests` (both wait on the employee row lock) |
+| TC-057-01 | 57 | Super Admin manages employees of every branch, including Managers and Super Admins | Integration | Must | NOT WRITTEN | List and invite are covered by `StaffAccountTests`; edit and status come with Spec 12 Part 2 |
 | TC-057-02 | 57 | First Super Admin is created by the seed script | Manual | Should | MANUAL-PASSED | Run by hand by the developer on 2026-12-05 (command, invitation email, set password, sign-in); service side also in `PasswordFlowTests` |
 | TC-057-03 | 57 | The seed command is refused unless the email belongs to a Pending Super Admin | Integration | Must | PASSING | `PasswordFlowTests` (Active Super Admin, Pending Receptionist) |
 
