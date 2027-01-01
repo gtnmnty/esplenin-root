@@ -40,7 +40,8 @@ A review of v4.0 found contradictions and missing constraints. Nothing has been 
 - `V4` (Spec 08, 2026-12-28): a 6 digit code opens the booking history. `guest_tokens.history_link_id`, purpose `HISTORY_CODE`, several live history links per address.
 - `V5` (Spec 07, approved 2026-12-28): `no_double_assignment` no longer counts a booking whose guest has checked out.
 - `V6` (Spec 09, approved 2026-12-29): `folio_charges.tax_lines` and `folio_charges.idempotency_key`, and the notification type `REFUND_RETURNED_TWICE`.
-- `V7` (Spec 13, approved 2027-01-01, not built yet): the notification type `APPROVAL_DECIDED`.
+- `V7` (Spec 13, approved 2027-01-01): the notification type `APPROVAL_DECIDED`.
+- `V8` (Spec 13, approved 2027-01-01): `INDEX (reservation_id, created_at)` on `approval_requests`.
 
 **What changed (compared with v3.1)**
 
@@ -1553,6 +1554,7 @@ Constraints and indexes:
 - `CHECK (decided_by_id IS NULL OR decided_by_id <> requested_by_id)`: nobody decides their own request.
 - `FOREIGN KEY (reservation_id, branch_id) REFERENCES reservations (id, branch_id)`, `FOREIGN KEY (reservation_id, currency) REFERENCES reservations (id, currency)` and `FOREIGN KEY (target_room_id, branch_id) REFERENCES rooms (id, branch_id)`. Rooms therefore also need `UNIQUE (id, branch_id)`.
 - `INDEX (branch_id, status, created_at)`: the Supervisor and Manager queues.
+- `INDEX (reservation_id, created_at)`: the requests and the approved goodwill of a booking (`V8`).
 
 ### Job locking
 
