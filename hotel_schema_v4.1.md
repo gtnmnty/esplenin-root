@@ -40,7 +40,7 @@ A review of v4.0 found contradictions and missing constraints. Nothing has been 
 - `V4` (Spec 08, 2026-12-28): a 6 digit code opens the booking history. `guest_tokens.history_link_id`, purpose `HISTORY_CODE`, several live history links per address.
 - `V5` (Spec 07, approved 2026-12-28): `no_double_assignment` no longer counts a booking whose guest has checked out.
 - `V6` (Spec 09, approved 2026-12-29): `folio_charges.tax_lines` and `folio_charges.idempotency_key`, and the notification type `REFUND_RETURNED_TWICE`.
-- `V7` (Spec 13, approved 2027-01-01, not built yet): the notification type `APPROVAL_DECIDED`.
+- `V7` (Spec 13, approved 2027-01-01): the notification type `APPROVAL_DECIDED`.
 - `V8` (Spec 13, approved 2027-01-01): `INDEX (reservation_id, created_at)` on `approval_requests`.
 
 **What changed (compared with v3.1)**
