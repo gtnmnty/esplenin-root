@@ -16,7 +16,7 @@ Notes for the person or agent who tries a feature by hand. No passwords here.
 
 ## Bookings
 
-- A walk-in is at most 60 days ahead. Not every branch offers pay after check-out.
+- Check-in is at most 5 days ahead by default. A branch can set up to 60 (`max_advance_booking_days`). Not every branch offers pay after check-out.
 - Charges need a guest who is checked in: assign a room, verify the ID, check in.
 - Raising `room_type_inventory.total_rooms` by hand makes the inventory job log "Oversold". That is the test data, not a bug.
 
