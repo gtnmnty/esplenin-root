@@ -72,3 +72,43 @@ Nothing that matters.
 - S11, S12, S13 not touched. No new package, no edit in `components/ui/`.
 
 SAFE BECAUSE: the server decides each request once, under the lock of the reservation, and never sends goodwill above the bill (read in the code). The page can offer a button too often, but it cannot move money twice.
+
+## After the fixes
+
+Reviewed by Opus on `d40d21e..599298f` (9 files), only what changed. Verdict: APPROVE. No Blocker, no Major, five new Minors. The app and the browser tests were not run here.
+
+Closed:
+
+- **Major, Enter sends again.** `onSubmit` in `features/front-desk/dialogs/action-dialog.tsx:750` stops on `canSend`, the same value that shows the button at line 711. So Enter works where the button is offered, and nowhere else. This dialog has one form and no other way to send. The change dialog and the new booking dialog have their own forms, with their own checks. Two tests press Enter: for goodwill and for "Record refund".
+- **Major, no test lets a goodwill request succeed.** The mock saves it, and the test checks the message, the list, the button and the amount that was sent.
+- **Minors:** "Approve" in a row offers "Reject" too. An explanation shows once. The dialog closes while it reloads. "Withdraw" goes at once. Dates have a year. The date and the amount or room have one shared helper. The list's pages have a test.
+
+Still open:
+
+- `features/supervisor/sections/approvals.tsx:360`: the `problem` of a room type change is not shown. This belongs to Part 4.
+- `features/booking/manage-view.tsx:277`: a failed goodwill card refund before check-out is not mentioned to the guest. The owner decides.
+- `e2e/manage-bill.spec.ts:578`: the test does not check the line that closes the sum. Not changed in these commits.
+
+New, all Minor:
+
+- `features/front-desk/dialogs/booking-panel.tsx:133`: after a withdrawal the whole booking from the moment of the click is written back, not only the request. A refresh that came in meanwhile is undone. If the reload then fails, an old balance stays on show beside "could not refresh". A dialog opened while the withdrawal runs also takes it for a new load. Shown with the query library in a small script: balance 0 before the answer, 300 after it, and it counts as a newer load. Fix: change only the request in the booking that is in the cache now (`setQueryData` with a function), and keep its `updatedAt`.
+- `features/supervisor/sections/approvals.tsx:439`: closing during the reload gives the focus to the row's button. If the reload then takes the row away, as after "Someone decided this already", the focus is lost. Fix: while `reloading`, give the focus to `staff-main`.
+- `features/supervisor/sections/approvals.tsx:404`: while it reloads, both buttons are off and no text says why. This lasts up to 30 seconds when another list hangs. Fix: a short "loading again" text that both buttons name in `aria-describedby`.
+- `features/supervisor/sections/approvals.tsx:86`: `close` does not check which dialog it closes. With browser Forward to an older `?approval=` link while another decision is being sent, the late success closes the dialog of the other request. Nothing is decided by it. Older than these fixes. Fix: compare `seq`, as `use-action-dialog.tsx` does.
+- `e2e/desk-approvals.spec.ts:802`: the test "decides nothing" checks the off buttons in only one of its two cases, and never presses one. No test checks that the focus goes to the explanation on this page, and that code was changed. Fix: check and press the buttons in both cases, and add `toBeFocused` on the group "Problem".
+
+Checked, no finding:
+
+- **The state "withdrawn"** is written only after the server said yes. The server decides under the lock of the booking, so a decision that wins makes the withdrawal fail, and nothing is written.
+- **Old data.** No decision goes out while the reload runs: `running` is held until it ends. A dialog opened again waits for a new load. After a refusal with a known code and a failed reload the buttons come back on the old data. The server changed nothing then, and checks again. So the comment at `features/supervisor/sections/approvals.tsx:322` promises a little too much.
+- **Late failures.** After the dialog was closed they touch only its own state.
+- **Focus and descriptions.** The focus moves to the explanation at once, and after a withdrawal to the result. Every id in `aria-describedby` is on the page in all cases of `blocked`, `approveOff` and `said`.
+- **Tests.** None was deleted, skipped or loosened. The changed lines follow the new text, the real pages and the order of two alerts.
+
+## After this review
+
+Written by the session that ran the build, not by the reviewer. The line numbers above are those of `599298f`.
+
+- `eee3a04` fixes the Minors on the withdrawal, the focus, the missing reason and the "decides nothing" test. Each new or changed test failed without its fix. Nobody reviewed this commit again.
+- `fc625a2` and `a0643d6` change tests only.
+- The Minor on `close` waits for Part 4, with the `problem` of a room type change.

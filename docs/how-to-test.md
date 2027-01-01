@@ -28,3 +28,9 @@ Notes for the person or agent who tries a feature by hand. No passwords here.
 - A webhook event needs the `api_version` that the app expects, and a signature made with the webhook secret.
 - The refund job has a lock. When the app is killed during a Stripe call, the refund goes out again after about 5 minutes, with the same key.
 - A change of a booking with an open payment asks Stripe first. A stand-in needs GET and cancel of `/v1/payment_intents/{id}`, or the change answers 503.
+
+## The frontend
+
+- Against your own backend: `BACKEND_API_URL=http://localhost:<port> pnpm exec next dev -p <port>`. Set `APP_FRONTEND_URL` and `APP_CORS_ALLOWED_ORIGINS` of the backend to that frontend. Staff sign in at `/staff/login`.
+- The mocked specs need no backend. Build once, run `pnpm start` on port 3000, and the set runs with `--workers=3`.
+- Put no second copy of the frontend under the folder that `next dev` runs in: it crashed on that.
