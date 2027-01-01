@@ -12,7 +12,7 @@ Update this file after every meaningful implementation change.
 
 ## Completed
 
-- Phase 3b Part 3, the Approvals page and goodwill (Spec 13 AC-28 to AC-32), built on frontend `feature/13-approvals-3` (2027-01-01):
+- Phase 3b Part 3, the Approvals page and goodwill (Spec 13 AC-28 to AC-32), built on frontend `feature/13-approvals-3` (2027-01-01, gtnmnty/Esplenin_frontend#71):
   - Supervisor, Manager and Super Admin share one Approvals section that reads the API: list, details, approve and reject. The sample requests of the Manager are gone. The approval cards on the dashboards stay sample data until Phase 4
   - A booking shows "Goodwill and requests": ask for a goodwill refund, see the requests, withdraw your own. The bill, the check-out, a correction and `/manage` show the goodwill
   - Requests for another room type can be read and rejected. Approving one comes with Part 4

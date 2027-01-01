@@ -110,5 +110,5 @@ Checked, no finding:
 Written by the session that ran the build, not by the reviewer. The line numbers above are those of `599298f`.
 
 - `eee3a04` fixes the Minors on the withdrawal, the focus, the missing reason and the "decides nothing" test. Each new or changed test failed without its fix. Nobody reviewed this commit again.
-- `fc625a2` and `a0643d6` change tests only.
+- `fc625a2`, `a0643d6` and `62eaf37` change tests only.
 - The Minor on `close` waits for Part 4, with the `problem` of a room type change.
