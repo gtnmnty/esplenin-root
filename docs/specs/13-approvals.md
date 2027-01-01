@@ -197,7 +197,8 @@ Booking details gain `goodwillMinor`, `goodwillMaxMinor` and `approvalRequests`,
 | `OWN_REQUEST`, `NEEDS_MANAGER` | 403 | Why this person cannot decide |
 | `AMOUNTS_CHANGED` | 409 | The price changed; shows the new amounts |
 | `ROOM_TAKEN`, `ROOM_NOT_ASSIGNABLE`, `ROOM_UNAVAILABLE`, `TOO_MANY_GUESTS` | as today | The room or type no longer works; the request stays open |
-| `BOOKING_CHANGED`, `CHECK_IN_DATE_PASSED`, `CHECK_OUT_DATE_REACHED` | 409 | The booking is no longer in a state for this |
+| `BOOKING_CHANGED` | 409 | The booking or the wanted room changed: reload and try again. The booking may no longer be in a state for this |
+| `CHECK_IN_DATE_PASSED`, `CHECK_OUT_DATE_REACHED` | 409 | The booking is no longer in a state for this |
 
 ### Security model
 
@@ -222,10 +223,10 @@ Merge the backend first.
 - [x] Part 1, requests and goodwill refunds (backend)
   - [x] `V7`, `ApprovalService`, its controller, the notices, the audit entries and the guest email (satisfies AC-1 to AC-7, AC-11 to AC-16, AC-18)
   - [x] The kept amount in one place, used wherever the bill is compared with money held (satisfies AC-8, AC-9, AC-10, AC-17)
-- [ ] Part 2, room-type change (backend)
-  - [ ] Rooms, preview, request and approval (satisfies AC-19 to AC-27)
-- [ ] Part 3, Approvals page and goodwill (frontend)
-  - [ ] The section, the booking details, `/manage`, the bill and the dialogs (satisfies AC-28 to AC-32)
+- [x] Part 2, room-type change (backend)
+  - [x] Rooms, preview, request and approval (satisfies AC-19 to AC-27)
+- [x] Part 3, Approvals page and goodwill (frontend)
+  - [x] The section, the booking details, `/manage`, the bill and the dialogs (satisfies AC-28 to AC-32)
 - [ ] Part 4, room-type change (frontend)
   - [ ] The dialog and the approval (satisfies AC-33, AC-34)
 - [ ] All parts: the commands and the test cases (satisfies AC-35)
