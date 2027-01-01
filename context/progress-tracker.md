@@ -21,7 +21,7 @@ Update this file after every meaningful implementation change.
   - Not tried with real Stripe. Card refunds went to a local stand-in
 - Staff password limits (audit of 2027-01-01), merged (2027-01-01, gtnmnty/Esplenin_backend#103). No migration, no change of the API:
   - Set password looks up the link before it hashes the password. Before, every request with a made-up link cost a full hash
-  - Sign-in has a second limit, 5 attempts per IP in 15 minutes for all emails together, successful sign-ins included (`app.auth.sign-in-attempts-per-ip`; owner, 2027-01-01). Not in S08 yet, which needs the owner's go. Staff of one hotel who share an IP share the 5: at a shift change the sixth person waits up to 15 minutes
+  - Sign-in has a second limit, 5 attempts per IP in 15 minutes for all emails together, successful sign-ins included (`app.auth.sign-in-attempts-per-ip`; owner, 2027-01-01). It is in S08 since 2027-01-01. Staff of one hotel who share an IP share the 5: at a shift change the sixth person waits up to 15 minutes
   - Forgot password counts the IP before the email, like booking and the history link
   - One run of the frontend's `e2e/session.spec.ts` signs in 5 times from one IP, so it uses up the whole limit: wait 15 minutes, or restart the backend, before the next run
 - A card that Stripe failed to refund is not tried again (Spec 11 decision 13, AC-42, 2026-12-31). Backend gtnmnty/Esplenin_backend#96, frontend gtnmnty/Esplenin_frontend#69. No migration, no change of the API:
