@@ -84,7 +84,7 @@ All endpoints are under `/api/v1/staff/reservations`.
 ### Part 1, reschedule and modify (backend)
 
 - AC-1: `GET /{id}/change` with proposed dates and guests returns the new total, the price difference, the refund to the card, the refund at the desk or the new balance, whether the room is kept, and the date changes used and allowed. It writes nothing.
-- AC-2: After a change, kept nights have their stored rate, added nights today's price, and the tax lines are the booked ones applied to the new nights and guests. `required_payment_minor` does not change.
+- AC-2: After a change, kept nights have their stored rate, added nights today's price, and the tax lines are the booked ones applied to the new nights and guests. `required_payment_minor` does not change. An approved room-type change gives the nights from tonight on a new rate (Spec 13 AC-22).
 - AC-3: `POST /{id}/reschedule` takes a check-in date later than the current one, an optional check-out date (empty keeps the number of nights) and a reason of 1 to 255 characters. An earlier or equal check-in date, or no reason, is 400.
 - AC-4: `POST /{id}/modify` takes check-in date, check-out date and guests. A request that changes nothing is 400 `NOTHING_CHANGED`. More guests than the room type sleeps is 400 `TOO_MANY_GUESTS`.
 - AC-5: Both work only while the booking is Pending or Approved and not checked in; otherwise 409 `BOOKING_CHANGED`. The new dates follow the stay rules for every role: `STAY_DATES_INVALID`, `CHECK_IN_PAST`, `CHECK_IN_TOO_FAR`, `STAY_TOO_LONG`.

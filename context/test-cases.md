@@ -445,8 +445,12 @@ Scope items: 38, 39, 40, 41, 42, 43, 44
 | TC-039-05 | 39 | An approval at the same moment as a charge, a check-out or a payment correction: paid minus returned minus kept adds up | Integration | Must | PASSING | `GoodwillEdgeTests` (AC-9) |
 | TC-039-06 | 39 | An approval that fails halfway saves nothing and can be approved again | Integration | Must | PASSING | `GoodwillEdgeTests` (AC-7) |
 | TC-039-07 | 39 | After a goodwill refund, a longer stay, a shorter stay and an early check-out charge and return the right amounts | Integration | Must | PASSING | `GoodwillMoneyTests` (AC-9, AC-16) |
-| TC-040-01 | 40 | Room transfer to a different room type is approved with the price adjusted by the money formula | Integration | Must | NOT WRITTEN |  |
-| TC-040-02 | 40 | The employee who requested a room-type change cannot decide it | Integration | Must | NOT WRITTEN |  |
+| TC-040-01 | 40 | Room transfer to a different room type is approved with the price adjusted by the money formula | Integration | Must | PASSING | Spec 13 AC-22, AC-23. `RoomTypeChangeTests`, `RoomTypeChangeEdgeTests` |
+| TC-040-02 | 40 | The employee who requested a room-type change cannot decide it | Integration | Must | PASSING | Spec 13 AC-5. `RoomTypeChangeTests` |
+| TC-040-03 | 40 | Two approvals for the last night of a type, or for one room: one succeeds and the other keeps its room, price and nights | Integration | Must | PASSING | Spec 13 AC-24. `RoomTypeChangeTests`, `RoomTypeChangeEdgeTests` |
+| TC-040-04 | 40 | Two guests who swap room types at the same moment: no server error, nothing oversold | Integration | Must | PASSING | Spec 13 AC-24. `RoomTypeChangeTests` |
+| TC-040-05 | 40 | Of twenty approvals of one room-type change, one succeeds, the others are told that the request changed, and the money goes back once | Integration | Must | PASSING | Spec 13 AC-13. `RoomTypeChangeEdgeTests` |
+| TC-040-06 | 40 | A room-type change with goodwill, with a refund waiting at the desk and with a failed card refund returns and keeps the right amounts | Integration | Must | PASSING | Spec 13 AC-23. `RoomTypeChangeEdgeTests` |
 | TC-042-01 | 42 | Blocking a room shows it as Unavailable | Integration | Must | NOT WRITTEN |  |
 | TC-042-02 | 42 | Block is refused when an approved reservation holds the room | Integration | Must | NOT WRITTEN |  |
 | TC-042-03 | 42 | Block is refused when it would cause overbooking of the room type | Integration | Must | NOT WRITTEN |  |

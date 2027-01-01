@@ -12,6 +12,13 @@ Update this file after every meaningful implementation change.
 
 ## Completed
 
+- Phase 3b Part 2, room-type change (Spec 13 AC-19 to AC-27), built on backend `feature/13-approvals-2` (2027-01-01). No migration:
+  - Staff ask to move an approved booking, or a guest in house, to a room of another type (`POST /staff/reservations/{id}/room-type-change`, with a list of rooms and a price preview). Another person approves it under `/staff/approvals`. The nights from tonight on get the new type's price, and nights already slept keep theirs
+  - The nights of both types are locked in one order before they change, so two guests who swap types never block each other
+  - "Which rooms have a guest in them" no longer reads past bookings: 38 to 108 ms with 137,400 bookings per branch, 1.4 to 5.4 ms with the new condition (measured with the same query by hand). The room board and room transfers use the same query
+  - Assign and transfer answer `BOOKING_CHANGED` instead of a server error when a row only changed in between. `ROOM_TAKEN` is left for a room that is taken, and for a deadlock
+  - Known: a deadlock while the closed payment of an approval is saved still says `ROOM_TAKEN`. Nothing is saved, and trying again is safe
+  - Not tried with real Stripe. Card refunds and closed payments went to a local stand-in
 - Phase 3b Part 1, requests and goodwill refunds (Spec 13 AC-1 to AC-18), merged (2027-01-01, gtnmnty/Esplenin_backend#104). Migration `V7` adds the notice type `APPROVAL_DECIDED`:
   - Staff ask for a goodwill refund on the booking (`POST /staff/reservations/{id}/goodwill-refund`). Another person, Supervisor or higher, lists, approves or rejects it under `/staff/approvals`; the person who asked can withdraw it. Approving moves the money at once
   - Every comparison of the money held with the bill uses the kept amount: the bill less approved goodwill, never below 0
