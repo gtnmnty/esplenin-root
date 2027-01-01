@@ -12,7 +12,7 @@ Update this file after every meaningful implementation change.
 
 ## Completed
 
-- Phase 3b Part 2, room-type change (Spec 13 AC-19 to AC-27), built on backend `feature/13-approvals-2` (2027-01-01). No migration:
+- Phase 3b Part 2, room-type change (Spec 13 AC-19 to AC-27), built (2027-01-01, gtnmnty/Esplenin_backend#106). No migration:
   - Staff ask to move an approved booking, or a guest in house, to a room of another type (`POST /staff/reservations/{id}/room-type-change`, with a list of rooms and a price preview). Another person approves it under `/staff/approvals`. The nights from tonight on get the new type's price, and nights already slept keep theirs
   - The nights of both types are locked in one order before they change, so two guests who swap types never block each other
   - "Which rooms have a guest in them" no longer reads past bookings: 38 to 108 ms with 137,400 bookings per branch, 1.4 to 5.4 ms with the new condition (measured with the same query by hand). The room board and room transfers use the same query
