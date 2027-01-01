@@ -435,9 +435,12 @@ Scope items: 38, 39, 40, 41, 42, 43, 44
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-038-01 | 38 | Supervisor can void or correct a charge or invoice; the entry is kept and audited with a reason | Integration | Must | NOT WRITTEN | Partly. Voiding a charge with a reason passes, also after check-out (Spec 09 AC-5: `FolioChargeTests`, `ChargeRulesTests`, `ChargeCheckOutTests`). A wrong charge is voided and added again. Missing: invoices (Scope 33) |
-| TC-039-01 | 39 | Goodwill refund within the branch limit is approved | Integration | Must | NOT WRITTEN |  |
-| TC-039-02 | 39 | Goodwill refund above the limit is refused and goes to a Manager | Integration | Must | NOT WRITTEN |  |
-| TC-039-03 | 39 | The employee who requested a goodwill refund cannot approve or reject it | Integration | Must | NOT WRITTEN | Database CHECK as well as the service rule |
+| TC-039-01 | 39 | Goodwill refund within the branch limit is approved | Integration | Must | WRITTEN | Spec 13 AC-4. `GoodwillRequestTests` |
+| TC-039-02 | 39 | Goodwill refund above the limit is refused and goes to a Manager | Integration | Must | WRITTEN | Spec 13 AC-4. `GoodwillRequestTests` |
+| TC-039-03 | 39 | The employee who requested a goodwill refund cannot approve or reject it | Integration | Must | WRITTEN | Database CHECK as well as the service rule. Spec 13 AC-5. `GoodwillRequestTests` |
+| TC-039-04 | 39 | Of twenty requests, or twenty decisions, at the same moment, one succeeds and the money goes back once | Integration | Must | WRITTEN | `GoodwillEdgeTests` (AC-3, AC-13) |
+| TC-039-05 | 39 | An approval at the same moment as a charge, a check-out or a payment correction: paid minus returned minus kept adds up | Integration | Must | WRITTEN | `GoodwillEdgeTests` (AC-9) |
+| TC-039-06 | 39 | An approval that fails halfway saves nothing and can be approved again | Integration | Must | WRITTEN | `GoodwillEdgeTests` (AC-7) |
 | TC-040-01 | 40 | Room transfer to a different room type is approved with the price adjusted by the money formula | Integration | Must | NOT WRITTEN |  |
 | TC-040-02 | 40 | The employee who requested a room-type change cannot decide it | Integration | Must | NOT WRITTEN |  |
 | TC-042-01 | 42 | Blocking a room shows it as Unavailable | Integration | Must | NOT WRITTEN |  |
@@ -453,7 +456,7 @@ Scope items: 45, 47, 48, 49, 50, 51, 52, 53, 54
 
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-045-01 | 45 | Manager can approve a refund of any amount | Integration | Must | NOT WRITTEN |  |
+| TC-045-01 | 45 | Manager can approve a refund of any amount | Integration | Must | WRITTEN | Spec 13 AC-4. `GoodwillRequestTests` |
 | TC-047-01 | 47 | Manager can manage buildings, rooms and room types of own branch only | Integration | Should | NOT WRITTEN |  |
 | TC-047-02 | 47 | Changing a room type price does not change existing reservations | Integration | Must | NOT WRITTEN |  |
 | TC-047-03 | 47 | Room photo upload works and shows on the guest pages | Manual | Should | MANUAL-PENDING |  |
