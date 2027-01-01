@@ -453,6 +453,16 @@ Scope items: 38, 39, 40, 41, 42, 43, 44
 | TC-040-04 | 40 | Two guests who swap room types at the same moment: no server error, nothing oversold | Integration | Must | PASSING | Spec 13 AC-24. `RoomTypeChangeTests` |
 | TC-040-05 | 40 | Of twenty approvals of one room-type change, one succeeds, the others are told that the request changed, and the money goes back once | Integration | Must | PASSING | Spec 13 AC-13. `RoomTypeChangeEdgeTests` |
 | TC-040-06 | 40 | A room-type change with goodwill, with a refund waiting at the desk and with a failed card refund returns and keeps the right amounts | Integration | Must | PASSING | Spec 13 AC-23. `RoomTypeChangeEdgeTests` |
+| TC-040-07 | 40 | "Change room type" shows the types and their free rooms, then the new total, the difference and the refund or balance before sending, and says that the room is not held | E2E | Must | PASSING | Spec 13 AC-33. `desk-room-type.spec.ts` |
+| TC-040-08 | 40 | "Change room type" sends nothing without a type, a room, its amounts and a reason; another room asks for its own amounts; it is off with a reason when the booking cannot change | E2E | Must | PASSING | Spec 13 AC-33. `desk-room-type.spec.ts` |
+| TC-040-09 | 40 | Every error of a room-type request has its own text and keeps what was typed | E2E | Must | PASSING | Spec 13 AC-32. `desk-room-type.spec.ts` |
+| TC-040-10 | 40 | A double click or Enter sends one room-type request, and after a lost answer nothing is sent before the booking is read again | E2E | Must | PASSING | Spec 13 AC-32, AC-33. `desk-room-type.spec.ts` |
+| TC-040-11 | 40 | Approving a room-type change shows the live price, says that the guest moves at once, and sends the amounts on show once | E2E | Must | PASSING | Spec 13 AC-34. `desk-approve-room-type.spec.ts` |
+| TC-040-12 | 40 | After `AMOUNTS_CHANGED` the approve dialog shows the new amounts and asks again; the new press sends them | E2E | Must | PASSING | Spec 13 AC-34. `desk-approve-room-type.spec.ts` |
+| TC-040-13 | 40 | A room-type change with a `problem` says why, cannot be approved and can still be rejected | E2E | Must | PASSING | Spec 13 AC-29, AC-32. `desk-approve-room-type.spec.ts` |
+| TC-040-14 | 40 | After a lost answer the price is read again before Approve is offered, and a late answer does not close the dialog of another request | E2E | Must | PASSING | Spec 13 AC-32. `desk-approve-room-type.spec.ts` |
+| TC-040-15 | 40 | A refund that waits at the desk is told when asking for and approving a dearer room, which uses it | E2E | Must | PASSING | Spec 13 AC-33, AC-34. `desk-room-type.spec.ts`, `desk-approve-room-type.spec.ts` |
+| TC-040-16 | 40 | At 320 by 568, 320 by 640 and 375 by 667 the booking and all its buttons can be reached | E2E | Should | PASSING | Spec 13 AC-33. `desk-room-type.spec.ts` |
 | TC-042-01 | 42 | Blocking a room shows it as Unavailable | Integration | Must | NOT WRITTEN |  |
 | TC-042-02 | 42 | Block is refused when an approved reservation holds the room | Integration | Must | NOT WRITTEN |  |
 | TC-042-03 | 42 | Block is refused when it would cause overbooking of the room type | Integration | Must | NOT WRITTEN |  |

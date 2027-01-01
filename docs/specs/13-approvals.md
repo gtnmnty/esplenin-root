@@ -1,6 +1,6 @@
 # 13 · Approvals (Phase 3b)
 
-**Status**: Proposed
+**Status**: Implemented
 **Date**: 2027-01-01
 **Scope**: S02 items 39, 40, 45, and the refund and change emails of 11
 **Approved by**: Monty (project owner), 2027-01-01
@@ -227,9 +227,9 @@ Merge the backend first.
   - [x] Rooms, preview, request and approval (satisfies AC-19 to AC-27)
 - [x] Part 3, Approvals page and goodwill (frontend)
   - [x] The section, the booking details, `/manage`, the bill and the dialogs (satisfies AC-28 to AC-32)
-- [ ] Part 4, room-type change (frontend)
-  - [ ] The dialog and the approval (satisfies AC-33, AC-34)
-- [ ] All parts: the commands and the test cases (satisfies AC-35)
+- [x] Part 4, room-type change (frontend)
+  - [x] The dialog and the approval (satisfies AC-33, AC-34)
+- [x] All parts: the commands and the test cases (satisfies AC-35)
 
 Notes for the builder:
 
