@@ -12,6 +12,11 @@ Update this file after every meaningful implementation change.
 
 ## Completed
 
+- Staff password limits (audit of 2027-01-01), merged (2027-01-01, gtnmnty/Esplenin_backend#103). No migration, no change of the API:
+  - Set password looks up the link before it hashes the password. Before, every request with a made-up link cost a full hash
+  - Sign-in has a second limit, 5 attempts per IP in 15 minutes for all emails together, successful sign-ins included (`app.auth.sign-in-attempts-per-ip`; owner, 2027-01-01). Not in S08 yet, which needs the owner's go. Staff of one hotel who share an IP share the 5: at a shift change the sixth person waits up to 15 minutes
+  - Forgot password counts the IP before the email, like booking and the history link
+  - One run of the frontend's `e2e/session.spec.ts` signs in 5 times from one IP, so it uses up the whole limit: wait 15 minutes, or restart the backend, before the next run
 - A card that Stripe failed to refund is not tried again (Spec 11 decision 13, AC-42, 2026-12-31). Backend gtnmnty/Esplenin_backend#96, frontend gtnmnty/Esplenin_frontend#69. No migration, no change of the API:
   - Once Stripe itself has failed a refund of a card payment, no change, check-out, void or cancellation sends another one to that card. Staff return the money and record it on the reservation, and the failed refund is settled. Refund rows are never deleted
   - The desk dialogs, the cancel dialog of the guest and the closing emails say that the money goes back by hand, and no longer that it was paid at the desk
@@ -395,7 +400,7 @@ Update this file after every meaningful implementation change.
   - Docs sync of the project documentation: done with the owner's go (2026-12-26) in S04 page 8, S08 and the public endpoint list. The edits listed under Phase 1b, 1c, 1d and the design pages are still to do
   - Assumed in the spec, not asked: a new link also revokes the address's live sessions; the email uses the `guest_locale` of the newest reservation; the new public POSTs follow the CSRF handling of the checkout POSTs (checked in Parts 1 and 2)
   - Release the backend and frontend of 1e together: the emailed link opens a page that only the new frontend has
-  - Forgot password still takes the email's attempt before the IP's, and its answer time can show whether an account exists. The history link does neither. Decide whether to change it the same way
+  - The answer time of forgot password can show whether an account exists. The history link hides this. Decide whether to change it the same way
   - The index on `guest_tokens.email` covers the live history link only, not the sessions that a new link also revokes. Fine at today's size; it needs a migration later
   - Every session start stores a row until the data retention job exists. The limit of 30 per IP in 15 minutes slows this down but does not end it (2,880 rows a day from one IP, more from many). Together with the missing index a very large table breaks the equal answer time: measured on 2026-12-26 with 6 million rows, a link request took about 800 ms with bookings and 503 ms without
   - The 30 session starts are a value chosen during the review fixes, not by S08 or the owner. Each Open on the list uses one. Change the setting if it is wrong
