@@ -444,6 +444,7 @@ Scope items: 38, 39, 40, 41, 42, 43, 44
 | TC-039-04 | 39 | Of twenty requests, or twenty decisions, at the same moment, one succeeds and the money goes back once | Integration | Must | WRITTEN | `GoodwillEdgeTests` (AC-3, AC-13) |
 | TC-039-05 | 39 | An approval at the same moment as a charge, a check-out or a payment correction: paid minus returned minus kept adds up | Integration | Must | WRITTEN | `GoodwillEdgeTests` (AC-9) |
 | TC-039-06 | 39 | An approval that fails halfway saves nothing and can be approved again | Integration | Must | WRITTEN | `GoodwillEdgeTests` (AC-7) |
+| TC-039-07 | 39 | After a goodwill refund, a longer stay, a shorter stay and an early check-out charge and return the right amounts | Integration | Must | WRITTEN | `GoodwillMoneyTests` (AC-9, AC-16) |
 | TC-040-01 | 40 | Room transfer to a different room type is approved with the price adjusted by the money formula | Integration | Must | NOT WRITTEN |  |
 | TC-040-02 | 40 | The employee who requested a room-type change cannot decide it | Integration | Must | NOT WRITTEN |  |
 | TC-042-01 | 42 | Blocking a room shows it as Unavailable | Integration | Must | NOT WRITTEN |  |

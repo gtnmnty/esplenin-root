@@ -98,7 +98,7 @@ This is the third of five Phase 1 parts: 1a search and price, 1b booking without
 
 - **Net paid** [Settled: schema "Automatic refunds" rule 2].
 - **The five labels** [Settled: schema section 8 "Calculated, not stored"]: `UNPAID`, `PARTIALLY_PAID`, `PAID`, `PARTIALLY_REFUNDED`, `REFUNDED`.
-- **The formula** [Owner, decision 7]. No document defines it. With P = succeeded payments and R = succeeded refunds, both without disputed rows: P = 0 gives `UNPAID`. R = 0 and P less than the total gives `PARTIALLY_PAID`. R = 0 and P at least the total gives `PAID`. R above 0 and P − R = 0 gives `REFUNDED`. R above 0 and P − R above 0 gives `PARTIALLY_REFUNDED`.
+- **The formula** [Owner, decision 7]. No document defines it. With P = succeeded payments and R = succeeded refunds, both without disputed rows: P = 0 gives `UNPAID`. R = 0 and P less than the total gives `PARTIALLY_PAID`. R = 0 and P at least the total gives `PAID`. R above 0 and P − R = 0 gives `REFUNDED` (`UNPAID` while the booking still owes money, Spec 13 AC-17). R above 0 and P − R above 0 gives `PARTIALLY_REFUNDED`.
 - **Unpaid limit** [Settled: schema "Creating a reservation" rule 5; tracker, Open Questions]. It counts `PENDING` and `APPROVED` reservations with net paid 0. It applies to pay after checkout only. A card booking is never refused by it.
 - **Outstanding balance** [Settled: schema rule 2]. An email with an open outstanding balance cannot create any intent, card or not.
 
