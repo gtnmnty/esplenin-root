@@ -197,7 +197,8 @@ Booking details gain `goodwillMinor`, `goodwillMaxMinor` and `approvalRequests`,
 | `OWN_REQUEST`, `NEEDS_MANAGER` | 403 | Why this person cannot decide |
 | `AMOUNTS_CHANGED` | 409 | The price changed; shows the new amounts |
 | `ROOM_TAKEN`, `ROOM_NOT_ASSIGNABLE`, `ROOM_UNAVAILABLE`, `TOO_MANY_GUESTS` | as today | The room or type no longer works; the request stays open |
-| `BOOKING_CHANGED`, `CHECK_IN_DATE_PASSED`, `CHECK_OUT_DATE_REACHED` | 409 | The booking is no longer in a state for this |
+| `BOOKING_CHANGED` | 409 | The booking or the wanted room changed: reload and try again. The booking may no longer be in a state for this |
+| `CHECK_IN_DATE_PASSED`, `CHECK_OUT_DATE_REACHED` | 409 | The booking is no longer in a state for this |
 
 ### Security model
 

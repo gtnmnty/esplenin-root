@@ -62,3 +62,33 @@ Nothing.
 - S12, S13 not touched.
 
 SAFE BECAUSE: a booking changes its type only from today on, and every later release or claim starts today or later, so each night is sold from exactly one type. A model of these rules (200,000 random bookings with type changes, extensions, early check-outs, undone check-ins, new dates and cancellations) found no night sold from the wrong type. The same model failed at once when an undo was allowed on a later day. It is a copy of the rules in Python, not a run of the app, and it leaves out money and parallel requests: those were read in the code.
+
+## After the fixes
+
+Checked by Opus on `a9c379a..dfac254`, 7 files. The author of the fixes was not named to me; if it was Opus, this check is weaker. Everything was read in the code. I ran neither the app nor the tests. Line numbers in this section are those of `dfac254`.
+Verdict: APPROVE
+
+**Closed**
+
+- Major, money rules without a test: three tests cover a gift (`RoomTypeChangeEdgeTests.java:96`), cash that waits at the desk (`:113`) and a failed card refund (`:134`). Each of the three wrong versions named above would now fail one of them, judged by reading.
+- Request of a closed branch answers 500: `.../reservations/ApprovalService.java:205` has no transaction any more, and a test expects 200 with the problem `NOT_FOUND` (`:480`).
+- Tests for No Show (`:161`), for blocked, closed, overdue and uncleaned rooms before check-in and in house (`:175`), for what the losing booking keeps (`:239`) and for the queries of the list (`:461`).
+- The long comment line and the full class name.
+
+**Partly closed**
+
+- `ROOM_TAKEN` for everything: a row that only changed now answers `BOOKING_CHANGED` (`.../reservations/ReservationService.java:916`). Still open: `.../reservations/ApprovalService.java:269` also wraps the Stripe step, so a deadlock while that payment is saved would still say `ROOM_TAKEN`. Nothing is saved wrongly, the request stays open, and it is very rare. It can wait.
+
+**Checked, no finding**
+
+- `get` without a transaction: the role check is on the method, and the branch check comes before anything else is read. It mixes no more than before: the transaction used the database's default isolation, where every query already saw the latest saved state. A preview made from two moments cannot be approved by mistake, because the amounts are compared again under the lock. A goodwill decision works out its money again under the lock.
+- Reading the request again: before the lock no transaction is open and `open-in-view` is off, so the second read goes to the database. A refusal that the first decision caused comes after its commit, so the second read sees it. Under the lock the request was first read after the lock, and every decision takes that lock.
+- Assign and transfer lock the room before they read it, so a changed room does not reach the new answer there. Two guests for one room still get `ROOM_TAKEN`, from the check after the lock, the constraint or the deadlock. Spec 06 AC-17 and Spec 07 AC-24 ask for a 409, which both answers are.
+- Rooms offered and refused: the same sets as before. Before check-in only booked rooms count, in house the occupied rooms too.
+- `r.roomId is not null` drops no row: `reservations_approved_shape` in `V1` gives every approved booking a room. The query now names all conditions of the partial index, so the database can use it. Its plan was not measured here.
+- No test was deleted, skipped or loosened. One was added.
+
+**New, Minor**
+
+- `src/test/java/com/esplenin/hotel_reservation/RoomTypeChangeEdgeTests.java:277`: of twenty approvals at once, the 19 that lose may get any 409. AC-13 asks for `REQUEST_CHANGED`, and since the fix that is what they should get. Fix: expect `409 REQUEST_CHANGED`.
+- `docs/specs/13-approvals.md:200`: the table says of `BOOKING_CHANGED` that the booking is no longer in a state for this. It now also comes when only the room's cleaning ended, and then the next try works. With that text on the page of Part 4, a person may reject a good request. Fix: let the row say that the booking or the room changed, and to reload and try again.
