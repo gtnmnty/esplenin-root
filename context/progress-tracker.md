@@ -16,7 +16,7 @@ Update this file after every meaningful implementation change.
   - Staff ask for a goodwill refund on the booking (`POST /staff/reservations/{id}/goodwill-refund`). Another person, Supervisor or higher, lists, approves or rejects it under `/staff/approvals`; the person who asked can withdraw it. Approving moves the money at once
   - Every comparison of the money held with the bill uses the kept amount: the bill less approved goodwill, never below 0
   - Release: the frontend that reads the new notice comes after every old backend has stopped. After the first decision do not go back to an older backend, because it cannot read that notice
-  - Migration `V8` adds an index on `approval_requests (reservation_id, created_at)` (owner, 2027-01-01), built on backend `feature/approval-requests-index`. Without it each look at the goodwill of a booking read the whole table: 6 to 8 ms with 100,000 requests, now below 0.1 ms
+  - Migration `V8` adds an index on `approval_requests (reservation_id, created_at)` (owner), merged (2027-01-01, gtnmnty/Esplenin_backend#105). Without it each look at the goodwill of a booking read the whole table: 6 to 8 ms with 100,000 requests, now below 0.1 ms
   - Known: `/history` shows the bill without the gift. The spec names only `/manage` and the bill email
   - Not tried with real Stripe. Card refunds went to a local stand-in
 - Staff password limits (audit of 2027-01-01), merged (2027-01-01, gtnmnty/Esplenin_backend#103). No migration, no change of the API:
