@@ -108,6 +108,8 @@ Staff ask for two things that need a second person: a goodwill refund, or a move
   Proof: mocked browser spec: approve, `AMOUNTS_CHANGED`, approve again.
 - AC-35: All parts: `./mvnw verify`, `pnpm lint` and `pnpm build` pass. TC-039-01 to 03, TC-040-01 and 02, and TC-045-01 pass, with new cases for the rest.
   Proof: these three commands, and the named cases in `context/test-cases.md`.
+- AC-36 (added 2027-01-01 on the owner's word, after Part 4): While a booking is open, `/manage` tells the guest how much of a failed card refund is still owed, and to contact the hotel. It is never more than the money held above the bill less goodwill. The line goes once the refund is sent again or recorded. A refund that Stripe refused because the money was returned before is not told. This counts for every failed card refund, not only goodwill. After check-out and on a closed booking the page already did so.
+  Proof: integration tests for a failed, repeated, recorded and partly used refund and for a voided charge; mocked browser spec for the line.
 
 ## Decision
 
@@ -230,6 +232,7 @@ Merge the backend first.
 - [x] Part 4, room-type change (frontend)
   - [x] The dialog and the approval (satisfies AC-33, AC-34)
 - [x] All parts: the commands and the test cases (satisfies AC-35)
+- [x] After Part 4: a failed card refund on the guest page (satisfies AC-36)
 
 Notes for the builder:
 

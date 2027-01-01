@@ -1,6 +1,6 @@
 # Spec 12 — Staff accounts (Phase 3a)
 
-Status: In Progress
+Status: Implemented
 Scope items: 46, 57 (57 comes forward from Phase 4)
 Date: 2026-12-31
 

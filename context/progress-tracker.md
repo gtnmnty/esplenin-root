@@ -12,6 +12,8 @@ Update this file after every meaningful implementation change.
 
 ## Completed
 
+- Failed card refund on the guest page (Spec 13 AC-36), merged (2027-01-01, gtnmnty/Esplenin_backend#107 and gtnmnty/Esplenin_frontend#73). No migration:
+  - Before check-out `/manage` now tells the guest what a failed card refund still owes. The backend sends `failedRefundMinor`, because money above the bill can also be a voided charge
 - Phase 3b Part 4, room-type change in the frontend (Spec 13 AC-33 to AC-35), merged (2027-01-01, gtnmnty/Esplenin_frontend#72):
   - "Change room type" on a booking: staff choose a type and a room, see the new total, the difference and the refund or balance, and send the request with a reason. The dialog says that the room is not held
   - Approving a room-type change shows the live price and says that the guest moves at once. When the price changed, it shows the new amounts and asks again
