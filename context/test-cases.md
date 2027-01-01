@@ -291,6 +291,9 @@ Scope items: 21, 46, 57
 | TC-021-33 | 21 | A sign-in, sign-out or account switch reaches every tab; a tab of another employee drops its data and sends nothing more; a page the browser restores shows no guest data first | E2E | Must | PASSING | Spec 08 AC-22, AC-31. `desk-follow-ups.spec.ts`; also tried by hand in several tabs |
 | TC-021-34 | 21 | Signing in again in the same browser after the access token expired ends the old session; a refused sign-in leaves it alone; a sign-out after the access token expired ends it too | Integration | Must | PASSING | `AuthFlowTests`, with a cookie jar that follows Path and Max-Age as a browser does |
 | TC-021-35 | 21 | Every text field of every request refuses a zero character and an unpaired surrogate, so PostgreSQL never stores "?" for it; passwords and link tokens are only hashed | Unit | Must | PASSING | `StorableTextTests`; over HTTP for the guest email in `CheckoutIntentTests` (report 22, L-4) |
+| TC-021-36 | 21 | The 6th sign-in attempt in 15 minutes from one IP returns 429 whatever the email is; another IP is not stopped | Integration | Must | PASSING | `AuthFlowTests` |
+| TC-021-37 | 21 | Forgot password: an IP over its limit uses up no requests of the emails it names | Integration | Must | PASSING | `PasswordFlowTests` |
+| TC-021-38 | 21 | Set password with an unknown link is refused before the password is hashed | Unit | Must | PASSING | `auth.PasswordServiceTests` |
 | TC-046-01 | 46 | Manager invites by email; account stays Pending until the password is set | Integration | Must | PASSING | Spec 12 AC-5. `StaffAccountTests` |
 | TC-046-02 | 46 | Opening the invitation link does not use it up; submitting the password does | Integration | Must | PASSING | `PasswordFlowTests` (invitation from the seed; a refused password leaves the link alive) |
 | TC-046-03 | 46 | Expired (48 hours), used and cancelled invitation links are refused | Integration | Must | PASSING | `PasswordFlowTests`: expired in `tc046_03`, used in `tc046_02`, replaced in `tc046_04`, unknown token in `tc046_03` |
@@ -435,9 +438,13 @@ Scope items: 38, 39, 40, 41, 42, 43, 44
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-038-01 | 38 | Supervisor can void or correct a charge or invoice; the entry is kept and audited with a reason | Integration | Must | NOT WRITTEN | Partly. Voiding a charge with a reason passes, also after check-out (Spec 09 AC-5: `FolioChargeTests`, `ChargeRulesTests`, `ChargeCheckOutTests`). A wrong charge is voided and added again. Missing: invoices (Scope 33) |
-| TC-039-01 | 39 | Goodwill refund within the branch limit is approved | Integration | Must | NOT WRITTEN |  |
-| TC-039-02 | 39 | Goodwill refund above the limit is refused and goes to a Manager | Integration | Must | NOT WRITTEN |  |
-| TC-039-03 | 39 | The employee who requested a goodwill refund cannot approve or reject it | Integration | Must | NOT WRITTEN | Database CHECK as well as the service rule |
+| TC-039-01 | 39 | Goodwill refund within the branch limit is approved | Integration | Must | PASSING | Spec 13 AC-4. `GoodwillRequestTests` |
+| TC-039-02 | 39 | Goodwill refund above the limit is refused and goes to a Manager | Integration | Must | PASSING | Spec 13 AC-4. `GoodwillRequestTests` |
+| TC-039-03 | 39 | The employee who requested a goodwill refund cannot approve or reject it | Integration | Must | PASSING | Spec 13 AC-5. `GoodwillRequestTests`, and the database CHECK in `BookingEntityMappingTests` |
+| TC-039-04 | 39 | Of twenty requests, or twenty decisions, at the same moment, one succeeds and the money goes back once | Integration | Must | PASSING | `GoodwillEdgeTests` (AC-3, AC-13) |
+| TC-039-05 | 39 | An approval at the same moment as a charge, a check-out or a payment correction: paid minus returned minus kept adds up | Integration | Must | PASSING | `GoodwillEdgeTests` (AC-9) |
+| TC-039-06 | 39 | An approval that fails halfway saves nothing and can be approved again | Integration | Must | PASSING | `GoodwillEdgeTests` (AC-7) |
+| TC-039-07 | 39 | After a goodwill refund, a longer stay, a shorter stay and an early check-out charge and return the right amounts | Integration | Must | PASSING | `GoodwillMoneyTests` (AC-9, AC-16) |
 | TC-040-01 | 40 | Room transfer to a different room type is approved with the price adjusted by the money formula | Integration | Must | NOT WRITTEN |  |
 | TC-040-02 | 40 | The employee who requested a room-type change cannot decide it | Integration | Must | NOT WRITTEN |  |
 | TC-042-01 | 42 | Blocking a room shows it as Unavailable | Integration | Must | NOT WRITTEN |  |
@@ -453,7 +460,7 @@ Scope items: 45, 47, 48, 49, 50, 51, 52, 53, 54
 
 | ID | Scope | Case | Type | Priority | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-045-01 | 45 | Manager can approve a refund of any amount | Integration | Must | NOT WRITTEN |  |
+| TC-045-01 | 45 | Manager can approve a refund of any amount | Integration | Must | PASSING | Spec 13 AC-4. `GoodwillRequestTests` |
 | TC-047-01 | 47 | Manager can manage buildings, rooms and room types of own branch only | Integration | Should | NOT WRITTEN |  |
 | TC-047-02 | 47 | Changing a room type price does not change existing reservations | Integration | Must | NOT WRITTEN |  |
 | TC-047-03 | 47 | Room photo upload works and shows on the guest pages | Manual | Should | MANUAL-PENDING |  |

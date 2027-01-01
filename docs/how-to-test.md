@@ -1,0 +1,27 @@
+# How to test the running app
+
+Notes for the person or agent who tries a feature by hand. No passwords here.
+
+## Start
+
+- Start Postgres, Redis and Mailpit in `hotel-reservation/` with `docker compose up -d`, then the app with `./mvnw spring-boot:run`. Use your own database for a test that changes settings.
+- Swagger UI needs the profile `-Pswagger-ui`.
+
+## Sign in over HTTP
+
+- `GET /api/v1/auth/csrf`, then `POST /api/v1/auth/sign-in`. Send the cookie `__Host-XSRF-TOKEN` back in the header `X-XSRF-TOKEN`.
+- The cookies are `Secure`. Over plain http a client has to keep them by hand.
+- One IP gets 5 sign-ins in 15 minutes, for all accounts together. Sign in once for each role and keep the session.
+- Test staff are inserted with SQL, or invited and set through the emailed link.
+
+## Bookings
+
+- A walk-in is at most 60 days ahead. Not every branch offers pay after check-out.
+- Charges need a guest who is checked in: assign a room, verify the ID, check in.
+- Raising `room_type_inventory.total_rooms` by hand makes the inventory job log "Oversold". That is the test data, not a bug.
+
+## Stripe
+
+- With a dummy key, recording or sending a failed card refund again answers 503. Use test keys, or a local stand-in for `api.stripe.com`.
+- A webhook event needs the `api_version` that the app expects, and a signature made with the webhook secret.
+- The refund job has a lock. When the app is killed during a Stripe call, the refund goes out again after about 5 minutes, with the same key.
