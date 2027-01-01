@@ -447,6 +447,7 @@ Scope items: 38, 39, 40, 41, 42, 43, 44
 | TC-039-07 | 39 | After a goodwill refund, a longer stay, a shorter stay and an early check-out charge and return the right amounts | Integration | Must | PASSING | `GoodwillMoneyTests` (AC-9, AC-16) |
 | TC-039-08 | 39 | After a lost answer a goodwill request, a decision or a recorded refund is not sent again before a fresh read, also not with Enter | E2E | Must | PASSING | Spec 13 AC-32. `desk-approvals.spec.ts`, `desk-follow-ups.spec.ts` |
 | TC-039-09 | 39 | Supervisor, Manager and Super Admin each have one Approvals page; a button that cannot work is off and says why | E2E | Must | PASSING | Spec 13 AC-28, AC-29. `desk-approvals.spec.ts` |
+| TC-039-10 | 39 | While a booking is open, the guest page tells what a failed card refund still owes, until it is sent again or recorded | Integration, E2E | Must | PASSING | Spec 13 AC-36. `GoodwillMoneyTests`, `manage-bill.spec.ts` |
 | TC-040-01 | 40 | Room transfer to a different room type is approved with the price adjusted by the money formula | Integration | Must | PASSING | Spec 13 AC-22, AC-23. `RoomTypeChangeTests`, `RoomTypeChangeEdgeTests` |
 | TC-040-02 | 40 | The employee who requested a room-type change cannot decide it | Integration | Must | PASSING | Spec 13 AC-5. `RoomTypeChangeTests` |
 | TC-040-03 | 40 | Two approvals for the last night of a type, or for one room: one succeeds and the other keeps its room, price and nights | Integration | Must | PASSING | Spec 13 AC-24. `RoomTypeChangeTests`, `RoomTypeChangeEdgeTests` |
