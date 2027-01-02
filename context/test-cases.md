@@ -490,7 +490,11 @@ Scope items: 45, 47, 48, 49, 50, 51, 52, 53, 54
 | TC-050-01 | 50 | Dashboard figures (revenue, occupancy, ADR, cancellations, no-shows, ratings, outstanding balances) match the data | Integration | Should | NOT WRITTEN |  |
 | TC-050-02 | 50 | Dashboard PDF export downloads | Integration | Should | NOT WRITTEN |  |
 | TC-051-01 | 51 | Full audit trail of own branch is visible; other branches are not | Integration | Must | NOT WRITTEN |  |
-| TC-052-01 | 52 | Disputes exist only for Stripe card payments; the dispute webhook updates the payment | Integration | Should | NOT WRITTEN |  |
+| TC-052-01 | 52 | Disputes exist only for Stripe card payments; the dispute webhook updates the payment | Integration | Should | PASSING | Spec 14 AC-11, AC-18. `DisputeTests`, `DisputeEventEdgeTests`: repeated, parallel and late events |
+| TC-052-02 | 52 | Disputed money counts as paid but never goes back; when the dispute ends, each amount goes back once with one email to the guest | Concurrency | Must | PASSING | Spec 14 AC-12 to AC-14, AC-17. `DisputeTests`, `DisputeEventEdgeTests`, `DisputeMoneyEdgeTests` |
+| TC-052-03 | 52 | A dispute lost after check-out opens, changes or reopens the debt and blocks the email; before check-out, cancelled or no-show makes none; a later win settles it | Integration | Must | PASSING | Spec 14 AC-15, AC-16, AC-19. `DisputeTests`, `DisputeMoneyEdgeTests` |
+| TC-052-04 | 52 | A Manager lists the disputes of their own branch, a Super Admin those of any branch, others get 403; a dispute without a booking is told to the Super Admins once | Integration | Must | PASSING | Spec 14 AC-20, AC-21. `DisputeTests`, `DisputeViewEdgeTests` |
+| TC-052-05 | 49, 52, 64 | Staff pages: a Manager and a Super Admin see real debts and disputes by status and write a debt off with a reason and a confirmation; a Supervisor or higher checks out an unpaid guest with a reason, a Receptionist cannot; a booking shows what a dispute took | E2E | Must | PASSING | Spec 14 AC-22 to AC-24, mocked API. `manager-debts`, `manager-debts-lists`, `manager-write-off-edges`, `desk-unpaid-check-out` |
 | TC-053-01 | 53 | Alerts appear for low availability, unpaid balances left, and refunds waiting to be recorded | Integration | Should | NOT WRITTEN |  |
 | TC-054-01 | 54 | Hiding a review needs a reason; hidden reviews are not shown or counted and the action is audited | Integration | Could | NOT WRITTEN |  |
 
