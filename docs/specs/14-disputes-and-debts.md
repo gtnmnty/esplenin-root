@@ -208,7 +208,7 @@ Merge the backend first. Release all four parts together: without Part 4 the lin
   - [x] The events, what follows when a dispute ends, notices and list (satisfies AC-11, AC-14 to AC-16, AC-18 to AC-21)
 - [x] Part 3, staff pages (satisfies AC-22 to AC-24)
 - [x] Part 4, guest pages (satisfies AC-25)
-- [ ] All parts: the commands, the Stripe test run and the test cases (satisfies AC-26)
+- [ ] All parts (AC-26): the commands, the Stripe test run and the test cases are done (2027-01-02). Open: the texts exist in English only, like the rest of the app
 
 Notes for the builder:
 
@@ -223,7 +223,7 @@ Notes for the builder:
 5. **A dispute before its payment.** When no payment row matches and the event is less than an hour old, answer 500 so Stripe sends it again. After that, AC-20 applies. A balance payment row without `paid_at` also means that the payment is not there yet: answer 500 until it is, or the late payment event would overwrite the dispute.
 6. **The link.** `ManageTokenService` counts from the check-out date; add one that counts from now. Early check-out moves the expiry of live links, so make the new link after that.
 7. **Write-off** reuses `changeWithoutOpenPayment`.
-8. **Test mode.** Stripe lists test cards that open a dispute or an inquiry, and the evidence texts `winning_evidence` and `losing_evidence` that decide it. Also try a refund of the rest of a partly lost payment: Stripe's pages do not say whether it accepts one (read 2027-01-02). Check the card numbers on https://docs.stripe.com/testing#disputes when building.
+8. **Test mode.** Stripe lists test cards that open a dispute or an inquiry, and the evidence texts `winning_evidence` and `losing_evidence` that decide it. Also try a refund of the rest of a partly lost payment: Stripe's pages do not say whether it accepts one (read 2027-01-02). Tried on 2027-01-02: test mode accepts it. Check the card numbers on https://docs.stripe.com/testing#disputes when building.
 
 ## Assumptions
 
