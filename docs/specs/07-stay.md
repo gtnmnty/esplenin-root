@@ -118,7 +118,7 @@ All by the owner on 2026-12-28, in the `/architect` session.
 
 ### Pages
 
-- AC-28: `/manage` shows the stage, and the room and building after check-in. Cancel is then off with the reason. A guest who left owing money is told to pay at the hotel.
+- AC-28: `/manage` shows the stage, and the room and building after check-in. Cancel is then off with the reason. A guest who left owing money is told to pay at the hotel. Since Spec 14 AC-25 they can pay online while their debt is open.
 - AC-29: One press sends one request. After a timeout or a lost connection the page says that the result is not known and never sends again by itself. Dialogs work by keyboard, and all texts are in the message files. No guest data enters a URL.
 
 ## Assumptions
