@@ -114,7 +114,7 @@ The app reacts to Stripe disputes. A lost one becomes a debt when the guest has 
 | Payment that is disputed | The dispute's PaymentIntent id, matched to `payments` | Decided |
 | Money lost of a payment | Sum of its `LOST` disputes, at most its amount minus its refunds | Decided |
 | Reason of a refund after a dispute | A stopped refund keeps its own; otherwise the reason that the booking closed with, or `EARLY_CHECKOUT` after check-out | Decided |
-| "Being refunded" on `/manage` | The refunds on their way or waiting at the desk (`PaymentService.refunding`) | Decided |
+| "Being refunded" on `/manage` | The refunds on their way or waiting at the desk (`PaymentService.waitingRefundsMinor`). A card refund that failed is not in it: the page tells it on a line of its own | Decided |
 | Amount owed | Computed, see Language. Never read from `amount_minor` for an open debt | Decided |
 | `outstanding_balances.amount_minor` | The amount owed when it opened or last reopened | Decided |
 | `written_off_minor` | Grows by the amount owed at each write-off | Decided |
@@ -207,7 +207,7 @@ Merge the backend first. Release all four parts together: without Part 4 the lin
   - [x] Held money with disputes, kept apart from money that can go back (satisfies AC-12, AC-13, AC-17)
   - [x] The events, what follows when a dispute ends, notices and list (satisfies AC-11, AC-14 to AC-16, AC-18 to AC-21)
 - [x] Part 3, staff pages (satisfies AC-22 to AC-24)
-- [ ] Part 4, guest pages (satisfies AC-25)
+- [x] Part 4, guest pages (satisfies AC-25)
 - [ ] All parts: the commands, the Stripe test run and the test cases (satisfies AC-26)
 
 Notes for the builder:
