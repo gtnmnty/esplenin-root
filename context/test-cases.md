@@ -294,6 +294,7 @@ Scope items: 21, 46, 57
 | TC-021-36 | 21 | The 6th sign-in attempt in 15 minutes from one IP returns 429 whatever the email is; another IP is not stopped | Integration | Must | PASSING | `AuthFlowTests` |
 | TC-021-37 | 21 | Forgot password: an IP over its limit uses up no requests of the emails it names | Integration | Must | PASSING | `PasswordFlowTests` |
 | TC-021-38 | 21 | Set password with an unknown link is refused before the password is hashed | Unit | Must | PASSING | `auth.PasswordServiceTests` |
+| TC-021-39 | 21 | Forgot password: every allowed request takes at least 500 ms, for a known, a suspended and an unknown email | Integration | Should | PASSING | `PasswordFlowTests` |
 | TC-046-01 | 46 | Manager invites by email; account stays Pending until the password is set | Integration | Must | PASSING | Spec 12 AC-5. `StaffAccountTests` |
 | TC-046-02 | 46 | Opening the invitation link does not use it up; submitting the password does | Integration | Must | PASSING | `PasswordFlowTests` (invitation from the seed; a refused password leaves the link alive) |
 | TC-046-03 | 46 | Expired (48 hours), used and cancelled invitation links are refused | Integration | Must | PASSING | `PasswordFlowTests`: expired in `tc046_03`, used in `tc046_02`, replaced in `tc046_04`, unknown token in `tc046_03` |
@@ -484,8 +485,8 @@ Scope items: 45, 47, 48, 49, 50, 51, 52, 53, 54
 | TC-048-01 | 48 | Branch settings (max stay, max advance booking, down payment %, pay after checkout, refund limit, cleaning time) are saved and applied | Integration | Must | NOT WRITTEN |  |
 | TC-048-02 | 48 | Changing tax rules does not change existing reservations | Integration | Must | NOT WRITTEN |  |
 | TC-048-03 | 48 | Down payment percentage below 30% is refused | Unit | Must | NOT WRITTEN |  |
-| TC-049-01 | 49 | Manager writes off an own-branch outstanding balance with a reason; booking block is lifted | Integration | Must | NOT WRITTEN |  |
-| TC-049-02 | 49 | A Manager of another branch cannot write off the balance | Integration | Must | NOT WRITTEN |  |
+| TC-049-01 | 49 | Manager writes off an own-branch outstanding balance with a reason; booking block is lifted | Integration | Must | PASSING | Spec 14 AC-4. `DebtTests` |
+| TC-049-02 | 49 | A Manager of another branch cannot write off the balance | Integration | Must | PASSING | Spec 14 AC-4: 404, nothing changes. `DebtTests` |
 | TC-050-01 | 50 | Dashboard figures (revenue, occupancy, ADR, cancellations, no-shows, ratings, outstanding balances) match the data | Integration | Should | NOT WRITTEN |  |
 | TC-050-02 | 50 | Dashboard PDF export downloads | Integration | Should | NOT WRITTEN |  |
 | TC-051-01 | 51 | Full audit trail of own branch is visible; other branches are not | Integration | Must | NOT WRITTEN |  |
@@ -573,7 +574,7 @@ Each case proves the action is refused. The role matrix test covers these too, b
 | TC-X30-01 | not-allowed 30 | A Receptionist cannot view the audit trail | Integration | Must | NOT WRITTEN | |
 | TC-X31-01 | not-allowed 31 | Nobody can permanently delete reservations or payments | Integration | Must | NOT WRITTEN | |
 | TC-X32-01 | not-allowed 32 | A Receptionist cannot approve a transfer to a different room type | Integration | Must | NOT WRITTEN | |
-| TC-X33-01 | not-allowed 33 | A Receptionist or Supervisor cannot write off outstanding balances | Integration | Must | NOT WRITTEN | |
+| TC-X33-01 | not-allowed 33 | A Receptionist or Supervisor cannot write off outstanding balances | Integration | Must | PASSING | Spec 14 AC-4: 403, nothing changes. `DebtTests` |
 | TC-X34-01 | not-allowed 34 | A Receptionist cannot change dates of the same reservation more than 2 times | Integration | Must | PASSING | Spec 11 AC-7. `StayChangeTests`: 403 `DATE_CHANGE_LIMIT`, nothing changes |
 | TC-X35-01 | not-allowed 35 | A Supervisor cannot approve refunds above the branch limit | Integration | Must | NOT WRITTEN | |
 | TC-X36-01 | not-allowed 36 | A Branch Manager cannot create, edit or close branches | Integration | Must | NOT WRITTEN | |
